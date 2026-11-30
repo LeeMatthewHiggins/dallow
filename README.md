@@ -18,9 +18,12 @@ always builds on the Dart `analyzer`'s **resolved element model** — so the
 "what is connected to what?" graph is real, not heuristic.
 
 - [doc/open-source-runs.md](doc/open-source-runs.md): what dallow reports on
-  the Flutter framework, dart_style, Wonderous, bloc and shelf.
+  the Flutter framework, dart_style, Wonderous, bloc and shelf, regenerated
+  for every release.
 - [doc/fallow-parity.md](doc/fallow-parity.md): a feature-by-feature
   comparison with fallow.
+- [AGENTS.md](AGENTS.md) and the [dallow skill](skills/dallow/SKILL.md): how
+  a coding agent runs dallow and acts on what it reports.
 
 ## What it checks
 
@@ -480,6 +483,22 @@ Issues and pull requests are welcome at
 request, run `dart format .`, `dart analyze`, `dart test` and
 `dart run bin/dallow.dart analyze . --fail-on warning`: dallow passes its own
 gate, and CI enforces it.
+
+### Reference runs
+
+The pages under [doc/](doc/open-source-runs.md) come from
+`tool/reference_runs.dart`, which checks out each project pinned in
+[tool/reference_runs/projects.yaml](tool/reference_runs/projects.yaml), runs
+dallow on it and writes the results. The `Reference runs` workflow does this
+for every `v*` tag and opens a pull request with the refreshed pages. To run
+it locally, with Flutter on `PATH`:
+
+```sh
+dart run tool/reference_runs.dart --work-dir /tmp/dallow-reference
+```
+
+Pass `--only <slug>` to run one project. To add a project or move one to a
+newer revision, edit `projects.yaml`.
 
 ## License
 
