@@ -1,0 +1,54 @@
+# The open-source projects dallow is run against for each release.
+#
+# Each project is pinned to a tag or a full commit SHA, so a change in the
+# results comes from dallow and not from the project. To refresh a project,
+# change its `ref`.
+#
+#   name         shown in the results
+#   slug         file name of the project's page
+#   repository   cloned over HTTPS
+#   ref          tag or full commit SHA
+#   analyze      directory to analyse, relative to the checkout (default: .)
+#   recursive    analyse every package under `analyze` (default: false)
+#   pub-get      directories to resolve; a trailing /* means every package
+#                directly inside (default: the `analyze` directory)
+#   pub-tool     dart or flutter (default: dart)
+#   flutter-sdk  the checkout is the Flutter SDK, so `sdk: flutter`
+#                dependencies resolve against it (default: false)
+
+projects:
+  - name: Flutter framework
+    slug: flutter
+    repository: https://github.com/flutter/flutter
+    ref: 3.44.4
+    analyze: packages/flutter
+    pub-get: ['.']
+    flutter-sdk: true
+
+  - name: dart_style
+    slug: dart_style
+    repository: https://github.com/dart-lang/dart_style
+    ref: v3.1.14
+
+  - name: Wonderous
+    slug: wonderous
+    repository: https://github.com/gskinnerTeam/flutter-wonderous-app
+    ref: 30ccc36a276223ebbb85dbb290d6ff2facf001ed
+    pub-tool: flutter
+
+  - name: bloc
+    slug: bloc
+    repository: https://github.com/felangel/bloc
+    ref: af38411c84f2bce192b2d4dfb85f9e4a7bf5c330
+    analyze: packages
+    recursive: true
+    pub-get: ['packages/*']
+    pub-tool: flutter
+
+  - name: shelf
+    slug: shelf
+    repository: https://github.com/dart-lang/shelf
+    ref: 2856b69e67726aa646dc786fa3d6d6dbf42877f4
+    analyze: pkgs
+    recursive: true
+    pub-get: ['pkgs/*']
