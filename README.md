@@ -494,6 +494,11 @@ Each package gets its own report entries and score. It uses its own
 works when checking a declared pub or melos member directly. Use
 `--config` to apply one file to every member.
 
+If CI checks a member directly, run `dallow config path/to/member` after
+upgrading. A member without its own file now inherits the workspace gate.
+For example, with `fail-on: info` at the root, a warning that previously
+passed now exits `1`. Use `--fail-on error` to keep the previous default.
+
 Run `dallow config -r .` to print a YAML document per package. The root
 sets `fail-on` and `duplication.threshold` for the combined run. The
 workspace selectors below also work with `config`.

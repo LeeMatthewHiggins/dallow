@@ -194,6 +194,26 @@ duplication:
     expect(docs.last, contains('# Workspace fail-on and threshold:'));
   });
 
+  test('a workspace gate can change a direct member check exit code', () async {
+    write('pubspec.yaml', 'name: sample\nworkspace: [a, b]\n');
+    write('a/pubspec.yaml', 'name: a\n');
+    write('b/pubspec.yaml', 'name: b\n');
+    write('a/lib/a.dart', 'int _unused() => 42;\n');
+    const check = ['dead-code', 'a'];
+    final warning = await run(check);
+    expect(warning, contains('a.dart'));
+
+    write('dallow.yaml', 'fail-on: info\n');
+    final inherited = await Process.run(
+      dart,
+      [cli, ...check],
+      workingDirectory: root.path,
+    );
+    expect(inherited.stdout, warning);
+    expect(inherited.exitCode, 1);
+    expect(await run([...check, '--fail-on', 'error']), warning);
+  });
+
   test('melos fallback respects ignored and unrelated packages', () async {
     write('melos.yaml', 'packages: [packages/*]\nignore: [packages/b]\n');
     write('dallow.yaml', 'fail-on: info\n');
