@@ -20,7 +20,7 @@ void main() {
   );
 
   test(
-    'raw analysis includes both penalties for the baseline writer',
+    'raw analysis includes both penalties',
     () async {
       final findings = await analyze(
         root,

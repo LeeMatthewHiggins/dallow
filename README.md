@@ -183,6 +183,8 @@ dallow matches findings by kind, file, symbol and normalised message.
 Moving a declaration a few lines won't make the finding new. Refresh the
 baseline as you fix issues. Writing a baseline records findings before
 inline suppressions and ignores `--changed-since` and `--baseline`.
+The saved health score honours suppressions so an unchanged project
+matches its baseline on the next run.
 
 ### Inline suppression (`dallow-ignore`)
 
