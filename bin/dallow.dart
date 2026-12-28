@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
@@ -42,6 +43,7 @@ abstract final class _ExitCode {
   static const success = 0;
   static const usage = 64;
   static const sdkNotFound = 69;
+  static const internalError = 70;
   static const unresolvedSource = 78;
 }
 
@@ -171,21 +173,45 @@ abstract class _CheckCommand extends Command<int> {
 
   @override
   Future<int> run() async {
+    final rest = argResults!.rest;
+    final root = p.normalize(p.absolute(rest.isEmpty ? '.' : rest.first));
     try {
-      return await _run();
-    } on _UsageError catch (e) {
-      return _fail(e.message, _ExitCode.usage);
-    } on ConfigException catch (e) {
-      return _fail(e.message, _ExitCode.usage);
-    } on GateException catch (e) {
-      return _fail(e.message, _ExitCode.usage);
-    } on UnsupportedGlobException catch (e) {
-      return _fail('$e', _ExitCode.usage);
-    } on SdkNotFoundException catch (e) {
-      return _fail(e.message, _ExitCode.sdkNotFound);
-    } on UnresolvedSourceException catch (e) {
-      return _fail(e.message, _ExitCode.unresolvedSource);
+      return await _run(root);
+    } on Object catch (error) {
+      return switch (error) {
+        _UsageError(:final message) => _fail(message, _ExitCode.usage),
+        ConfigException() ||
+        GateException() ||
+        UnsupportedGlobException() => _fail('$error', _ExitCode.usage),
+        SdkNotFoundException() => _fail('$error', _ExitCode.sdkNotFound),
+        UnresolvedSourceException() => _fail(
+          '$error',
+          _ExitCode.unresolvedSource,
+        ),
+        _ => _internalError(root, error),
+      };
     }
+  }
+
+  // Analyzer failures can be Errors as well as Exceptions. Keep the full
+  // diagnostic on one line and never emit a misleading empty report.
+  int _internalError(String root, Object error) {
+    final message = 'Analysis failed for $root: $error'.replaceAll(
+      RegExp(r'[\r\n]+'),
+      ' ',
+    );
+    if (argResults!['format'] == 'json') {
+      stdout.writeln(
+        jsonEncode({
+          'error': {
+            'code': _ExitCode.internalError,
+            'path': root,
+            'message': message,
+          },
+        }),
+      );
+    }
+    return _fail(message, _ExitCode.internalError);
   }
 
   int _fail(String message, int exitCode) {
@@ -193,8 +219,10 @@ abstract class _CheckCommand extends Command<int> {
     return exitCode;
   }
 
-  Future<int> _run() async {
-    final root = _root();
+  Future<int> _run(String root) async {
+    if (!Directory(root).existsSync()) {
+      throw _UsageError('No such directory: $root');
+    }
     final badgeFile = badge;
     final explicitConfig = _explicitConfig();
     final rootConfig = explicitConfig ?? DallowConfig.forPackage(root);
@@ -255,16 +283,6 @@ abstract class _CheckCommand extends Command<int> {
       final reason = e.osError?.message ?? e.message;
       throw _UsageError('Cannot write --badge to ${file.path}: $reason');
     }
-  }
-
-  /// The package or workspace directory named on the command line.
-  String _root() {
-    final rest = argResults!.rest;
-    final root = p.normalize(p.absolute(rest.isEmpty ? '.' : rest.first));
-    if (!Directory(root).existsSync()) {
-      throw _UsageError('No such directory: $root');
-    }
-    return root;
   }
 
   IgnoreMode get _ignores {

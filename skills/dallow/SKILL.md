@@ -206,6 +206,7 @@ Use it only for a reviewed exception.
 | `1` | Findings at or above `--fail-on` |
 | `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
 | `69` | No Dart SDK found |
+| `70` | Unexpected analysis failure. See stderr for the path and error |
 | `78` | Unresolved source. Run `pub get` and check the reported paths |
 
 ## Reporting to the user

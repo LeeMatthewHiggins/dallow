@@ -16,7 +16,7 @@ void main() {
     'duplication',
     'complexity',
   ];
-  const exitCodes = ['0', '1', '64', '69', '78'];
+  const exitCodes = ['0', '1', '64', '69', '70', '78'];
   final longFlag = RegExp('--([a-z][a-z-]+)');
 
   late String skill;
