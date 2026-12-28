@@ -20,7 +20,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Configuration file | Partial | No `extends`, no per-path overrides, no `init` |
 | Complexity and health | Partial | No cognitive complexity, churn analysis or minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
-| Suppression | Partial | No file-level or range comments |
+| Suppression | Partial | Line, file and range comments. No inventory command |
 | Output formats | Partial | No compact, Code Climate or PR-comment formats |
 | Monorepos | Partial | No workspace filter, per-package graphs only |
 | Auto-fix | No | |
@@ -150,8 +150,8 @@ and Flutter projects with the default settings.
 | fallow | dallow | Status |
 | --- | --- | --- |
 | `// fallow-ignore-next-line [kinds]` | `// dallow-ignore[: kinds]` on the line or the line above | Yes |
-| `// fallow-ignore-file [kinds]` | None | No |
-| `fallow-ignore-start` / `-end` ranges for duplication | None | No |
+| `// fallow-ignore-file [kinds]` | `// dallow-ignore-file[: kinds]` | Yes |
+| `fallow-ignore-start` / `-end` ranges for duplication | `dallow-ignore-start` / `-end` | Yes |
 | `stale-suppression` (on by default) | `unused-ignore` behind `--report-unused-ignores` | Yes |
 | `missing-suppression-reason` (opt-in) | Reason text is accepted, never required | Partial |
 | `@public`, `@internal`, `@expected-unused` doc tags | No equivalent doc tags | No |
@@ -251,7 +251,7 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
    annotations that mark a symbol as used would cover the remaining
    false positives in Flutter apps.
 3. **Duplication gates.** `--min-lines` and a `--threshold` percentage gate.
-4. **File-level and range suppression**, plus an `unused-file` kind so a dead
+4. **An `unused-file` kind** so a dead
    file is one finding instead of many.
 5. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
    unused private top-level symbols, with `--dry-run` for review.
