@@ -88,10 +88,12 @@ Future<ProjectRun> _run(Checkout checkout) async {
       ? await analyzeWorkspace(
           checkout.analyzeDirectory,
           config: DallowConfig.defaults,
+          ignores: IgnoreMode.raw,
         )
       : await analyze(
           checkout.analyzeDirectory,
           config: DallowConfig.defaults,
+          ignores: IgnoreMode.raw,
         );
   stopwatch.stop();
 
