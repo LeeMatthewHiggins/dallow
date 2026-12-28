@@ -193,6 +193,37 @@ To fail CI on warnings and errors anywhere in the package, run
 `dallow analyze . --fail-on warning`. To introduce checks gradually, use a
 changed-file filter, a baseline or both.
 
+### GitHub Action
+
+For a Dart package, add this workflow to `.github/workflows/dallow.yml`.
+
+```yaml
+name: Dallow
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: LeeMatthewHiggins/dallow@main
+```
+
+Pin the action to a reviewed commit for reproducible builds. It checks out
+the full history, sets up stable Dart, resolves dependencies and runs
+`analyze . --fail-on warning`. On pull requests it compares with the base
+commit. Other events check the full package.
+
+Use `with:` to set `command`, `path`, `format`, `fail-on`, `changed-since` or
+`recursive`. Set `changed-since: ''` to check the full package on a PR.
+For a prepared Flutter checkout, run `flutter pub get` first and set
+`checkout`, `setup-dart` and `pub-get` to `'false'`. Keep full Git history
+for changed-file checks.
+
+To upload results, set `format: sarif` and `upload-sarif: 'true'` and grant
+the job `security-events: write`. The upload also runs when findings fail
+the gate. See [all action inputs](action.yml).
+
 ### Check files changed on a branch
 
 ```sh

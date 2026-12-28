@@ -25,7 +25,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Monorepos | Partial | One graph per package |
 | Auto-fix | No | |
 | Architecture boundaries | No | |
-| Editor, agent and CI integrations | Partial | No editor plugin or dedicated CI action |
+| Editor, agent and CI integrations | Partial | No editor plugin |
 | Inspection commands | No | No `list`, `explain`, `trace` or `inspect` |
 
 ## Where dallow is ahead
@@ -231,7 +231,7 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 
 | fallow | dallow | Status |
 | --- | --- | --- |
-| GitHub Action (`fallow-rs/fallow@v3`) | Annotations and SARIF upload documented in the README | Partial |
+| GitHub Action (`fallow-rs/fallow@v3`) | `LeeMatthewHiggins/dallow@main` with optional SARIF upload | Yes |
 | GitLab CI template | [Example GitLab job](../README.md#gitlab-code-quality) | Partial |
 | LSP server and VS Code extension | None | No |
 | MCP server (`fallow-mcp`) | None | No |
@@ -259,10 +259,9 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 6. **Architecture boundaries** with layered and feature-first presets.
 7. **Cognitive complexity and hotspots.** Churn multiplied by complexity is
    fallow's most actionable health output.
-8. **CI integration.** Publish a GitHub Action wrapping the SARIF flow.
-9. **Cross-package analysis.** Track symbols used only by sibling packages,
+8. **Cross-package analysis.** Track symbols used only by sibling packages,
    including references from their tests.
-10. **Editor and agent integrations.** An `analysis_server_plugin` would
+9. **Editor and agent integrations.** An `analysis_server_plugin` would
     surface findings in Dart IDEs. An MCP server could complement the
     existing coding agent skill.
 
