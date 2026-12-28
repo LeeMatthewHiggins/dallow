@@ -325,7 +325,8 @@ complexity:
   generator or reflection. List names without `@` or import prefixes.
   For example, `RoutePage` matches `@RoutePage()` and `injectable` matches
   `@di.injectable`. An annotated type keeps all its members. Annotating
-  one member keeps that member and its type.
+  one member keeps that member and its type. A constructor or enum
+  constant can also carry the annotation.
 - Each `overrides` item needs `files` globs and a `rules` map. For each
   kind, the last matching rule wins over the package setting. The example
   above lowers dead-code errors to warnings in the experimental directory.

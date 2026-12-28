@@ -16,7 +16,13 @@ dead-code:
     );
     expect(
       results.map((f) => f.symbol),
-      unorderedEquals(['_other', 'Service.stop', 'unrelated']),
+      unorderedEquals([
+        '_other',
+        'Service.stop',
+        'unrelated',
+        'Registry.unused',
+        'Destination.unused',
+      ]),
     );
   });
 
@@ -24,7 +30,16 @@ dead-code:
     final results = await analyze(fixture, checks: {Check.deadCode});
     expect(
       results.map((f) => f.symbol),
-      containsAll(['Home', '_load', '_named', '_factory', 'Service']),
+      containsAll([
+        'Home',
+        '_load',
+        '_named',
+        '_factory',
+        'Service',
+        'Registry',
+        '_initialise',
+        'Destination',
+      ]),
     );
   });
 
