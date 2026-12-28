@@ -59,6 +59,12 @@ class RunReport {
     '## Health',
     _healthTable(run),
     ..._section(
+      'Unused files',
+      run.of(CheckKind.unusedFile),
+      ['Location'],
+      (finding) => [_location(finding)],
+    ),
+    ..._section(
       'Dead code',
       run.of(CheckKind.deadCode),
       ['Symbol', 'Location'],
@@ -161,7 +167,7 @@ class RunReport {
 
   List<String> _kindRow(ProjectRun run) => [
     run.project.name,
-    _grouped(run.count(CheckKind.deadCode)),
+    _grouped(run.count(CheckKind.deadCode) + run.count(CheckKind.unusedFile)),
     _grouped(run.count(CheckKind.circularImport)),
     _grouped(run.count(CheckKind.duplicateCode)),
     _grouped(run.count(CheckKind.highComplexity)),

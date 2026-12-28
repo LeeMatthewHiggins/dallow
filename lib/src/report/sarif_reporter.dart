@@ -101,6 +101,7 @@ String _sarifLevel(Severity severity) {
 const _ruleSeverities = <CheckKind, Severity>{
   CheckKind.deadCode: Severity.warning,
   CheckKind.unparseablePubspec: Severity.error,
+  CheckKind.unusedFile: Severity.warning,
   CheckKind.unusedDependency: Severity.warning,
   CheckKind.unusedDevDependency: Severity.warning,
   CheckKind.testOnlyDependency: Severity.warning,
@@ -120,6 +121,7 @@ const _ruleSeverities = <CheckKind, Severity>{
 const _ruleDescriptions = <CheckKind, String>{
   CheckKind.deadCode: 'A symbol or member unreachable from any entrypoint.',
   CheckKind.unparseablePubspec: 'A pubspec.yaml file could not be parsed.',
+  CheckKind.unusedFile: 'A file with no reachable declarations.',
   CheckKind.unusedDependency:
       'A dependency declared in pubspec.yaml that is never imported.',
   CheckKind.unusedDevDependency: 'A dev dependency with no detected use.',
