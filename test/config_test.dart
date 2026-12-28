@@ -19,6 +19,23 @@ void main() {
       expect(config.duplicationIncludesTests, isFalse);
     });
 
+    test('existing lists can have all their entries commented out', () {
+      final config = DallowConfig.parse('''
+exclude:
+  # - lib/legacy/**
+generated:
+  patterns:
+dependencies:
+  ignore:
+duplication:
+  exclude:
+''');
+      expect(config.exclude, isEmpty);
+      expect(config.generatedPatterns, isEmpty);
+      expect(config.ignoredDependencies, isEmpty);
+      expect(config.duplicationExclude, isEmpty);
+    });
+
     test('reads every documented key', () {
       final config = DallowConfig.parse('''
 exclude:
@@ -109,6 +126,7 @@ complexity:
 
     test('rejects a value of the wrong type', () {
       rejects('exclude: lib/**', 'must be a list of strings');
+      rejects('exclude: ["  "]', 'non-empty values');
       rejects('generated:\n  report: maybe', 'must be true or false');
     });
 

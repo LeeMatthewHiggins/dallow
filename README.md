@@ -360,6 +360,8 @@ complexity:
   max-complexity: 15
 ```
 
+- A blank `exclude`, `generated.patterns`, `dependencies.ignore` or
+  `duplication.exclude` is an empty list. Use `[]` for an empty `entry` list.
 - `exclude` hides findings in matching Dart files. References and imports
   in those files still count. Use `duplication.exclude` to skip only the
   duplication check.
