@@ -10,6 +10,7 @@ class BaselineEntry {
   const BaselineEntry({
     required this.fingerprint,
     this.kind,
+    this.package,
     this.file,
     this.symbol,
     this.message,
@@ -17,6 +18,7 @@ class BaselineEntry {
 
   final String fingerprint;
   final String? kind;
+  final String? package;
   final String? file;
   final String? symbol;
   final String? message;
@@ -24,6 +26,7 @@ class BaselineEntry {
   Map<String, Object?> toJson() => {
     'fingerprint': fingerprint,
     if (kind != null) 'kind': kind,
+    if (package != null) 'package': package,
     if (file != null) 'file': file,
     if (symbol != null) 'symbol': symbol,
     if (message != null) 'message': message,
@@ -49,6 +52,7 @@ class Baseline {
         () => BaselineEntry(
           fingerprint: fingerprint,
           kind: f.kind.id,
+          package: f.package,
           file: f.file,
           symbol: f.symbol,
           message: f.message,
@@ -102,6 +106,7 @@ class Baseline {
         BaselineEntry(
           fingerprint: fingerprint,
           kind: entry['kind'] as String?,
+          package: entry['package'] as String?,
           file: entry['file'] as String?,
           symbol: entry['symbol'] as String?,
           message: entry['message'] as String?,
@@ -129,7 +134,10 @@ class Baseline {
 
   /// Whether [finding] is already recorded in this baseline.
   bool suppresses(Finding finding) =>
-      fingerprints.contains(fingerprintOf(finding));
+      fingerprints.contains(fingerprintOf(finding)) ||
+      // Baselines written before package filtering had no package identity.
+      (finding.package != null &&
+          fingerprints.contains(fingerprintOf(finding, includePackage: false)));
 
   /// Drops every baselined finding from [findings], keeping the rest in order.
   List<Finding> apply(List<Finding> findings) =>

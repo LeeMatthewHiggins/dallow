@@ -94,6 +94,8 @@ over `dallow.yaml`.
 | `-f, --format` | Choose `console`, `json`, `markdown` or `sarif` | `console` |
 | `--badge <file.svg>` | Save a [score badge](#score-badge) with `analyze` | Off |
 | `-r, --recursive` | Check each [workspace package](#monorepos) | Off |
+| `--workspace <name-or-glob>` | Select packages by name or relative path. Repeat to add patterns, prefix with `!` to exclude | All |
+| `--changed-workspaces <ref>` | Check packages with files changed since a Git ref | All |
 | `-c, --config <file>` | Use one settings file for all packages | `dallow.yaml` |
 | `--fail-on` | Exit `1` at or above `error`, `warning` or `info`, or choose `never` | `error` |
 | `--max-complexity` | Report functions above this limit (minimum 1) | 10 |
@@ -184,7 +186,9 @@ In CI, fail on warnings or errors outside that baseline.
 dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 ```
 
-dallow matches findings by kind, file, symbol and normalised message.
+dallow matches findings by package, kind, file, symbol and normalised
+message. Older baselines without package paths still match across members.
+Regenerate them with `-r` to distinguish identical findings in siblings.
 Moving a declaration a few lines won't make the finding new. Refresh the
 baseline as you fix issues. Writing a baseline records findings before
 inline suppressions and ignores `--changed-since` and `--baseline`.
@@ -278,6 +282,25 @@ Each package gets its own report entries and score. It uses its own
 sets `fail-on` for the combined run. Use `--config` to apply one file to
 every member. Check sibling packages before removing code, since dallow
 analyses each package separately.
+
+#### Select packages
+
+Use `--workspace` to match a package's `name` in `pubspec.yaml` or its path
+from the workspace root. Quote globs to keep the shell from expanding them.
+A member can match any include pattern. Exclusions always win.
+
+```sh
+dallow analyze . --workspace core --workspace 'apps/*' --workspace '!apps/demo'
+dallow analyze . --changed-workspaces origin/main --fail-on warning
+```
+
+Both options imply `--recursive` and work together. If no package matches,
+dallow lists the available names and paths and exits `64`.
+
+`--changed-workspaces` selects whole packages before analysis using
+`<ref>...HEAD`. A changed or deleted file counts for the closest enclosing
+member. Add `--changed-since <ref>` to filter the findings inside those
+packages or `--baseline <file>` to hide existing findings.
 
 ## What it checks
 

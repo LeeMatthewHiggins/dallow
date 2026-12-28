@@ -29,3 +29,4 @@ export 'src/report/reporter.dart';
 export 'src/report/sarif_reporter.dart';
 export 'src/version.dart';
 export 'src/workspace/package_discovery.dart';
+export 'src/workspace/workspace_filter.dart';

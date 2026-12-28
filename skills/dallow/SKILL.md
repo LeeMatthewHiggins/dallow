@@ -40,7 +40,13 @@ dallow analyze . --format json --fail-on never
 ```
 
 For a monorepo (melos, a pub workspace or nested packages), add `-r` to
-analyse each member separately.
+analyse each member separately. Both `--workspace` and `--changed-workspaces`
+imply `-r` and select members before analysis. An empty selection exits `64`
+and lists available packages.
+
+```sh
+dallow analyze . --workspace 'packages/*' --workspace '!packages/demo' --changed-workspaces origin/main --format json
+```
 
 ## Output
 
@@ -147,6 +153,8 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 | `--badge` | Write a score badge to `<file.svg>` (`analyze` only) |
 | `--fail-on` | Exit `1` at or above `error` (default), `warning` or `info`. Use `never` to collect findings only |
 | `--recursive` | Analyse every package in a monorepo (`-r`) |
+| `--workspace` | Select members by name or path glob. Repeat to combine and prefix with `!` to exclude |
+| `--changed-workspaces` | Analyse members touched in `<ref>...HEAD` |
 | `--config` | Use this file instead of the package's `dallow.yaml` |
 | `--changed-since` | Filter source files using the merge base of a Git ref and HEAD |
 | `--baseline` | Ignore the findings recorded in a baseline file |

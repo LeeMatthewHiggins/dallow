@@ -1,3 +1,6 @@
+@Timeout(Duration(minutes: 2))
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,6 +9,48 @@ import 'package:test/test.dart';
 
 void main() {
   late Directory root;
+  late Directory build;
+  late String cli;
+
+  setUpAll(() async {
+    build = Directory.systemTemp.createTempSync('dallow_kernel_');
+    cli = p.join(build.path, 'dallow.dill');
+    final result = await Process.run(Platform.resolvedExecutable, [
+      'compile',
+      'kernel',
+      'bin/dallow.dart',
+      '-o',
+      cli,
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+  });
+  tearDownAll(() => build.deleteSync(recursive: true));
+
+  Future<ProcessResult> run(String command, List<String> flags) =>
+      Process.run(Platform.resolvedExecutable, [
+        cli,
+        command,
+        root.path,
+        '--format',
+        'json',
+        ...flags,
+      ]);
+
+  Future<void> git(List<String> arguments) async {
+    final result = await Process.run('git', ['-C', root.path, ...arguments]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+  }
+
+  Future<void> commit(String message) async {
+    await git(['add', '.']);
+    await git(['-c', 'commit.gpgsign=false', 'commit', '-qm', message]);
+  }
+
+  Future<void> initRepository() async {
+    await git(['init', '-q']);
+    await git(['config', 'user.name', 'Test']);
+    await git(['config', 'user.email', 'test@example.org']);
+  }
 
   setUp(() => root = Directory.systemTemp.createTempSync('dallow_cli_'));
   tearDown(() => root.deleteSync(recursive: true));
@@ -13,22 +58,71 @@ void main() {
   File file(String name) =>
       File(p.join(root.path, name))..createSync(recursive: true);
 
+  test('an empty workspace filter lists available packages', () async {
+    file('one/pubspec.yaml').writeAsStringSync('name: first');
+    file('two/pubspec.yaml').writeAsStringSync('name: second');
+    final result = await run('deps', ['--workspace', 'absent']);
+    expect(result.exitCode, 64);
+    expect(result.stderr, contains('first (one)'));
+    expect(result.stderr, contains('second (two)'));
+  });
+
+  test(
+    'selects changed members before analysis and composes with the gate',
+    () async {
+      await initRepository();
+      for (final name in ['first', 'second', 'third']) {
+        file(
+          'pkg/$name/pubspec.yaml',
+        ).writeAsStringSync('name: ${name}_pkg\ndependencies:\n  path: any');
+      }
+      // Only the changed and selected package has a valid configuration.
+      file('pkg/second/dallow.yaml').writeAsStringSync('bad: true');
+      file('pkg/third/dallow.yaml').writeAsStringSync('bad: true');
+      final deleted = file('pkg/first/café.txt');
+      await commit('base');
+      deleted.deleteSync();
+      file('pkg/second/README.md');
+      await commit('changes');
+
+      final baseline = p.join(root.path, 'accepted.json');
+      final saved = await run('deps', [
+        '--workspace',
+        'first_pkg',
+        '--write-baseline',
+        baseline,
+      ]);
+      expect(saved.exitCode, 0, reason: '${saved.stderr}');
+      final result = await run('deps', [
+        '-r',
+        '--workspace',
+        'pkg/*',
+        '--workspace',
+        '!second_pkg',
+        '--changed-workspaces',
+        'HEAD~1',
+        '--changed-since',
+        'HEAD~1',
+        '--baseline',
+        baseline,
+        '--fail-on',
+        'warning',
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stderr, contains('Scanning 1 package'));
+      final report =
+          jsonDecode(result.stdout as String) as Map<String, Object?>;
+      expect(report['findings'], isEmpty);
+    },
+  );
+
   test(
     'unexpected analysis errors produce one diagnostic and JSON',
     () async {
       file('pubspec.yaml').writeAsStringSync('name: broken');
       // An invalid UTF-8 source file forces a read error during analysis.
       file('lib/broken.dart').writeAsBytesSync([0xff]);
-      final result = await Process.run(Platform.resolvedExecutable, [
-        'run',
-        'bin/dallow.dart',
-        'analyze',
-        root.path,
-        '--format',
-        'json',
-        '--fail-on',
-        'never',
-      ]);
+      final result = await run('analyze', ['--fail-on', 'never']);
 
       expect(result.exitCode, 70, reason: '${result.stderr}');
       final diagnostic = const LineSplitter()
@@ -40,6 +134,5 @@ void main() {
         'error': {'code': 70, 'path': root.path, 'message': diagnostic},
       });
     },
-    timeout: const Timeout(Duration(minutes: 2)),
   );
 }
