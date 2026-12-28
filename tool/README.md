@@ -1,35 +1,41 @@
-# dallow — Digital Workforce tool package
+# dallow for Digital Workforce
 
-This directory packages [dallow](https://github.com/LeeMatthewHiggins/dallow)
-as a Digital Workforce **tool** workspace item: native binaries plus a
-`TOOL.md` manifest, provisioned to agent workspaces under
-`.dw/tools/dallow/` with a `bin/run` shim.
+Use this directory to package dallow as a Digital Workforce tool. The ZIP
+contains native binaries and a [TOOL.md](TOOL.md) manifest. Digital Workforce
+installs the tool under `.dw/tools/dallow/` with a `bin/run` launcher.
+
+For a regular CLI installation or an SVG score badge, see the
+[package README](../README.md#score-badge).
 
 ## Build
 
-`build.sh` compiles a binary per platform and assembles the flat zip:
+From the repository root, run the build script.
 
 ```sh
 tool/build.sh
-# → build/dallow-tool.zip
 ```
 
-It produces `darwin-arm64` natively and `linux-amd64` / `linux-arm64` via
-Docker (`dart:stable`). Only the platforms it successfully builds are written
-into the `platforms:` map of the packaged `TOOL.md`.
+On Apple silicon, the script uses Dart 3.11 or later to build `darwin-arm64`.
+It uses Docker with `dart:stable` for `linux-amd64` and `linux-arm64`.
+The manifest lists only the binaries that built successfully. The script
+stops if no binaries were built.
 
-## Publish
+Before publishing, check the file list printed by the script to confirm
+that `build/dallow-tool.zip` contains every platform you need.
 
-`dw tool create` runs in agent mode (it needs an execution credential and task
-id) or a human uploads the zip via the admin UI (`/workspace-items/add`):
+## Publish to Digital Workforce
+
+Upload the ZIP in the admin UI at `/workspace-items/add`. In agent mode,
+`dw tool create` requires an execution credential and a task ID. Set
+`ORG_ID` to the target organisation's ID before running this command.
 
 ```sh
 dw tool create \
   --title "dallow" \
-  --description "Codebase intelligence for Dart/Flutter: dead code, dependency drift, circular imports, duplicated code, complexity." \
+  --description "Check Dart and Flutter code and generate a project health score badge." \
   --zip-file build/dallow-tool.zip \
-  --context organisation --entity-id <orgId>
+  --context organisation --entity-id "$ORG_ID"
 ```
 
-Narrowest scope wins on a slug collision; the provisioned slug is the
-manifest `name:` (`dallow`), matched to `--title`.
+Keep the title equal to the manifest name, `dallow`. If multiple tools
+share the same name, the narrowest scope takes precedence.

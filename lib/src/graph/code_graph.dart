@@ -260,7 +260,8 @@ class CodeGraph {
         graph._resolutionProblems.add(
           ResolutionProblem(
             relativePath: p.relative(path, from: rootPath),
-            message: 'the analyzer returned ${result.runtimeType} instead of '
+            message:
+                'the analyzer returned ${result.runtimeType} instead of '
                 'a resolved unit',
           ),
         );
@@ -540,8 +541,9 @@ class CodeGraph {
   }) {
     // The representation field of an `extension type` is implicit to the type
     // and always "used"; never report it as a standalone dead field.
-    final representation =
-        type is ExtensionTypeElement ? type.representation : null;
+    final representation = type is ExtensionTypeElement
+        ? type.representation
+        : null;
     final members = <Element>[
       ...type.methods,
       ...type.fields.where(
@@ -698,20 +700,26 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
 
   @override
   void visitClassDeclaration(ClassDeclaration node) {
-    _withOwner(node.declaredFragment?.element,
-        () => super.visitClassDeclaration(node));
+    _withOwner(
+      node.declaredFragment?.element,
+      () => super.visitClassDeclaration(node),
+    );
   }
 
   @override
   void visitEnumDeclaration(EnumDeclaration node) {
     _withOwner(
-        node.declaredFragment?.element, () => super.visitEnumDeclaration(node));
+      node.declaredFragment?.element,
+      () => super.visitEnumDeclaration(node),
+    );
   }
 
   @override
   void visitMixinDeclaration(MixinDeclaration node) {
-    _withOwner(node.declaredFragment?.element,
-        () => super.visitMixinDeclaration(node));
+    _withOwner(
+      node.declaredFragment?.element,
+      () => super.visitMixinDeclaration(node),
+    );
   }
 
   @override
@@ -724,21 +732,27 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
 
   @override
   void visitGenericTypeAlias(GenericTypeAlias node) {
-    _withOwner(node.declaredFragment?.element,
-        () => super.visitGenericTypeAlias(node));
+    _withOwner(
+      node.declaredFragment?.element,
+      () => super.visitGenericTypeAlias(node),
+    );
   }
 
   @override
   void visitFunctionTypeAlias(FunctionTypeAlias node) {
-    _withOwner(node.declaredFragment?.element,
-        () => super.visitFunctionTypeAlias(node));
+    _withOwner(
+      node.declaredFragment?.element,
+      () => super.visitFunctionTypeAlias(node),
+    );
   }
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
     // Covers methods, operators and explicit getters/setters.
-    _withOwner(node.declaredFragment?.element,
-        () => super.visitMethodDeclaration(node));
+    _withOwner(
+      node.declaredFragment?.element,
+      () => super.visitMethodDeclaration(node),
+    );
   }
 
   @override
@@ -753,15 +767,18 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
     VariableDeclarationList list,
   ) {
     final variables = list.variables;
-    final first =
-        variables.isEmpty ? null : variables.first.declaredFragment?.element;
+    final first = variables.isEmpty
+        ? null
+        : variables.first.declaredFragment?.element;
     _withOwner(first, () {
       metadata.accept(this);
       list.type?.accept(this);
     });
     for (final variable in variables) {
       _withOwner(
-          variable.declaredFragment?.element, () => variable.accept(this));
+        variable.declaredFragment?.element,
+        () => variable.accept(this),
+      );
     }
   }
 
@@ -861,7 +878,8 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
   void _recordAssignment(CompoundAssignmentExpression node) {
     _record(node.readElement);
     final written = node.writeElement;
-    final runsDeclaredCode = written is MethodElement ||
+    final runsDeclaredCode =
+        written is MethodElement ||
         (written is SetterElement && !CodeGraph._isSyntheticProperty(written));
     if (runsDeclaredCode) _record(written);
   }
@@ -919,8 +937,9 @@ class _ComplexityCollector extends RecursiveAstVisitor<void> {
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
     final owner = _enclosingTypeName(node);
-    final name =
-        owner == null ? node.name.lexeme : '$owner.${node.name.lexeme}';
+    final name = owner == null
+        ? node.name.lexeme
+        : '$owner.${node.name.lexeme}';
     _record(name, node.body);
     node.body.accept(this);
   }

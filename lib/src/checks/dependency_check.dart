@@ -133,7 +133,8 @@ class DependencyCheck {
       yield Finding(
         kind: CheckKind.misplacedDependency,
         severity: Severity.warning,
-        message: "Dev dependency '$name' is imported from lib/ and should be "
+        message:
+            "Dev dependency '$name' is imported from lib/ and should be "
             'a regular dependency.',
         file: 'pubspec.yaml',
         symbol: name,
@@ -155,7 +156,8 @@ class DependencyCheck {
       yield Finding(
         kind: CheckKind.missingDependency,
         severity: Severity.error,
-        message: "Package '$name' is imported but not declared in "
+        message:
+            "Package '$name' is imported but not declared in "
             'pubspec.yaml.',
         file: 'pubspec.yaml',
         symbol: name,

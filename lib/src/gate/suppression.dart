@@ -86,22 +86,22 @@ class Suppressions {
   /// Directives that suppressed nothing in the most recent [apply]. A stale
   /// `dallow-ignore` left behind after the finding it silenced was fixed.
   List<IgnoreDirective> get unused => [
-        for (final d in directives)
-          if (!_used.contains(d)) d
-      ];
+    for (final d in directives)
+      if (!_used.contains(d)) d,
+  ];
 
   /// [unused] rendered as info-level `unused-ignore` findings, so a stale
   /// suppression can itself be surfaced (and, under `--fail-on info`, gated).
   List<Finding> get unusedFindings => [
-        for (final d in unused)
-          Finding(
-            kind: CheckKind.unusedIgnore,
-            severity: Severity.info,
-            message: _unusedMessage(d),
-            file: d.file,
-            line: d.line,
-          ),
-      ];
+    for (final d in unused)
+      Finding(
+        kind: CheckKind.unusedIgnore,
+        severity: Severity.info,
+        message: _unusedMessage(d),
+        file: d.file,
+        line: d.line,
+      ),
+  ];
 
   static String _unusedMessage(IgnoreDirective d) {
     final kinds = d.kinds;

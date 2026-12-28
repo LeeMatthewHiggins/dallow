@@ -152,18 +152,18 @@ class _AnalysisRun {
   /// Findings of the checks that read source files and `pubspec.yaml`
   /// directly.
   List<Finding> sourceFindings() => [
-        if (checks.contains(Check.dependencies))
-          ...const DependencyCheck().run(
-            root,
-            ignored: settings.ignoredDependencies,
-          ),
-        if (checks.contains(Check.duplication))
-          ...const DuplicationCheck().run(
-            root,
-            minBlockSize: settings.minBlockSize,
-            include: scope.scansForDuplication,
-          ),
-      ];
+    if (checks.contains(Check.dependencies))
+      ...const DependencyCheck().run(
+        root,
+        ignored: settings.ignoredDependencies,
+      ),
+    if (checks.contains(Check.duplication))
+      ...const DuplicationCheck().run(
+        root,
+        minBlockSize: settings.minBlockSize,
+        include: scope.scansForDuplication,
+      ),
+  ];
 
   /// Appends the project health finding, scored from [findings], when the
   /// complexity check ran.
@@ -208,13 +208,14 @@ Iterable<Finding> _applyRules(
 }
 
 Finding _unresolvedFinding(ResolutionProblem problem) => Finding(
-      kind: CheckKind.unresolvedSource,
-      severity: Severity.warning,
-      message: 'Unresolved source (${problem.message}); dead-code and '
-          'circular-import findings that depend on it may be wrong.',
-      file: problem.relativePath,
-      line: problem.line,
-    );
+  kind: CheckKind.unresolvedSource,
+  severity: Severity.warning,
+  message:
+      'Unresolved source (${problem.message}); dead-code and '
+      'circular-import findings that depend on it may be wrong.',
+  file: problem.relativePath,
+  line: problem.line,
+);
 
 /// Runs [analyze] against every member package discovered under [root] and
 /// returns the aggregated findings, each tagged (via [Finding.withPackage])
@@ -257,7 +258,8 @@ Future<List<Finding>> analyzeWorkspace(
       allowUnresolved: allowUnresolved,
       reportGenerated: reportGenerated,
       duplicationIncludesTests: duplicationIncludesTests,
-      config: config ??
+      config:
+          config ??
           DallowConfig.forPackage(packageRoot, fallbackRoot: normalisedRoot),
     );
     final relative = p.relative(packageRoot, from: normalisedRoot);

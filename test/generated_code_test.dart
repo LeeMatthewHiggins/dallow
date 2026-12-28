@@ -33,15 +33,16 @@ void main() {
       expect(symbols, contains('_plainDead'));
     });
 
-    test(
-        'does not treat a banner phrase below the first declaration as a '
+    test('does not treat a banner phrase below the first declaration as a '
         'generated marker', () {
       expect(symbols, contains('_afterCode'));
     });
 
     test('does not report complexity or duplication in generated code', () {
       expect(
-          findings.where((f) => f.kind == CheckKind.highComplexity), isEmpty);
+        findings.where((f) => f.kind == CheckKind.highComplexity),
+        isEmpty,
+      );
       expect(findings.where((f) => f.kind == CheckKind.duplicateCode), isEmpty);
     });
 

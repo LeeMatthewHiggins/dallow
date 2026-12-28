@@ -11,8 +11,7 @@ typedef FindingFilter = List<Finding> Function(List<Finding> findings);
 List<Finding> applyFilters(
   List<Finding> findings,
   Iterable<FindingFilter> filters,
-) =>
-    filters.fold(findings, (acc, filter) => filter(acc));
+) => filters.fold(findings, (acc, filter) => filter(acc));
 
 /// Raised when the gate cannot be applied — a bad git ref, a directory that is
 /// not a git repository, or an unreadable/unsupported baseline file. Carries a

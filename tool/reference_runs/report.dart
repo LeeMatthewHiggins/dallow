@@ -26,100 +26,109 @@ class RunReport {
 
   /// The page that compares every project.
   String summaryPage(List<ProjectRun> runs) => [
-        '# dallow on open-source projects',
-        _generatedNotice,
-        _summaryIntroduction(runs.length),
-        _method,
-        '## Results',
-        _table(
-          ['Project', 'Revision', 'Dart lines', 'Time', 'Findings', 'Health'],
-          [for (final run in runs) _resultRow(run)],
-        ),
-        'Each project name links to its full results.',
-        '## Findings by kind',
-        _table(
-          [
-            'Project',
-            'Dead code',
-            'Cycles',
-            'Duplication',
-            'High complexity',
-            'Dependencies',
-          ],
-          [for (final run in runs) _kindRow(run)],
-        ),
-        _readingTheResults,
-      ].join('\n\n').trimRight().followedByNewline;
+    '# dallow on open-source projects',
+    _generatedNotice,
+    _summaryIntroduction(runs.length),
+    _method,
+    '## Results',
+    _table(
+      ['Project', 'Revision', 'Dart lines', 'Time', 'Findings', 'Health'],
+      [for (final run in runs) _resultRow(run)],
+    ),
+    _resultKey,
+    '## Findings by kind',
+    _table(
+      [
+        'Project',
+        'Dead code',
+        'Cycles',
+        'Duplication',
+        'High complexity',
+        'Dependencies',
+      ],
+      [for (final run in runs) _kindRow(run)],
+    ),
+    _readingTheResults,
+  ].join('\n\n').trimRight().followedByNewline;
 
   /// The page that lists one project's findings.
   String projectPage(ProjectRun run) => [
-        '# dallow on ${run.project.name}',
-        _generatedNotice,
-        _projectIntroduction(run),
-        '## Health',
-        _healthTable(run),
-        ..._section(
-          'Dead code',
-          run.of(CheckKind.deadCode),
-          ['Symbol', 'Location'],
-          (finding) => ['`${finding.symbol}`', _location(finding)],
-        ),
-        ..._section(
-          'Dependencies',
-          run.dependencyFindings,
-          ['Package', 'Problem', 'In'],
-          (finding) => [
-            '`${finding.symbol}`',
-            finding.kind.id,
-            finding.package ?? _Layout.noValue,
-          ],
-        ),
-        ..._section(
-          'Import cycles',
-          run.cyclesBySize,
-          ['Files', 'Starting at'],
-          (finding) => [
-            '${ProjectRun.cycleSizeOf(finding)}',
-            _location(finding),
-          ],
-        ),
-        ..._section(
-          'High complexity',
-          run.functionsByComplexity,
-          ['Function', 'Complexity', 'Location'],
-          (finding) => [
-            '`${finding.symbol}`',
-            '${ProjectRun.complexityOf(finding)}',
-            _location(finding),
-          ],
-          limit: _Layout.topFindings,
-        ),
-        ..._section(
-          'Duplication',
-          run.duplicatesBySize,
-          ['Tokens', 'First occurrence'],
-          (finding) => [
-            '${ProjectRun.duplicateTokensOf(finding)}',
-            _location(finding),
-          ],
-          limit: _Layout.topFindings,
-        ),
-      ].join('\n\n').trimRight().followedByNewline;
+    '# dallow on ${run.project.name}',
+    _generatedNotice,
+    _projectIntroduction(run),
+    '## Health',
+    _healthTable(run),
+    ..._section(
+      'Dead code',
+      run.of(CheckKind.deadCode),
+      ['Symbol', 'Location'],
+      (finding) => ['`${finding.symbol}`', _location(finding)],
+    ),
+    ..._section(
+      'Dependencies',
+      run.dependencyFindings,
+      ['Package', 'Problem', 'In'],
+      (finding) => [
+        '`${finding.symbol}`',
+        finding.kind.id,
+        finding.package ?? _Layout.noValue,
+      ],
+    ),
+    ..._section(
+      'Import cycles',
+      run.cyclesBySize,
+      ['Files', 'Starting at'],
+      (finding) => [
+        '${ProjectRun.cycleSizeOf(finding)}',
+        _location(finding),
+      ],
+    ),
+    ..._section(
+      'High complexity',
+      run.functionsByComplexity,
+      ['Function', 'Complexity', 'Location'],
+      (finding) => [
+        '`${finding.symbol}`',
+        '${ProjectRun.complexityOf(finding)}',
+        _location(finding),
+      ],
+      limit: _Layout.topFindings,
+    ),
+    ..._section(
+      'Duplication',
+      run.duplicatesBySize,
+      ['Tokens', 'First occurrence'],
+      (finding) => [
+        '${ProjectRun.duplicateTokensOf(finding)}',
+        _location(finding),
+      ],
+      limit: _Layout.topFindings,
+    ),
+  ].join('\n\n').trimRight().followedByNewline;
 
   String _summaryIntroduction(int projectCount) =>
-      'What dallow $dallowVersion reports on $projectCount well-known Dart '
-      'and Flutter codebases, run with default settings: no `dallow.yaml`, '
-      'no baseline, no suppressions.';
+      'We ran dallow $dallowVersion on $projectCount Dart and Flutter '
+      '${projectCount == 1 ? 'project' : 'projects'} with the default '
+      'settings, without a baseline or inline suppressions.';
 
-  String get _method => 'Each project is pinned to a revision in '
-      '`tool/reference_runs/projects.yaml`, resolved with `pub get` and '
-      'analysed. The runs are repeated for every release, on $environment.';
+  static const _repository = 'https://github.com/LeeMatthewHiggins/dallow';
+  static const _projects =
+      '$_repository/blob/main/tool/reference_runs/projects.yaml';
+
+  String get _method =>
+      'We repeat these checks for each release using '
+      '[pinned revisions]($_projects). This run used $environment.';
+
+  static const _resultKey =
+      'Each project links to its results. The finding count includes one '
+      '[health score](../README.md#health-score) per package. A range '
+      'shows the lowest and highest scores in a workspace.';
 
   String _projectIntroduction(ProjectRun run) =>
-      '[${run.project.name}](${run.project.repository}) at '
-      '`${run.revisionLabel}`: ${_grouped(run.dartLines)} lines of Dart, '
-      'analysed by dallow $dallowVersion in ${_seconds(run.elapsed)} with '
-      'default settings.';
+      'dallow $dallowVersion analysed ${_grouped(run.dartLines)} lines of '
+      'Dart in [${run.project.name}](${run.project.repository}/tree/'
+      '${run.revision}) at `${run.revisionLabel}` in ${_seconds(run.elapsed)} '
+      'with the default settings.';
 
   static const _generatedNotice =
       '<!-- Generated by tool/reference_runs.dart. Do not edit by hand. -->';
@@ -142,22 +151,22 @@ class RunReport {
   only a few dozen functions.''';
 
   List<String> _resultRow(ProjectRun run) => [
-        '[${run.project.name}](${pagePath(run)})',
-        '`${run.revisionLabel}`',
-        _grouped(run.dartLines),
-        _seconds(run.elapsed),
-        _grouped(run.findings.length),
-        _healthSummary(run.healthScores),
-      ];
+    '[${run.project.name}](${pagePath(run)})',
+    '`${run.revisionLabel}`',
+    _grouped(run.dartLines),
+    _seconds(run.elapsed),
+    _grouped(run.findings.length),
+    _healthSummary(run.healthScores),
+  ];
 
   List<String> _kindRow(ProjectRun run) => [
-        run.project.name,
-        _grouped(run.count(CheckKind.deadCode)),
-        _grouped(run.count(CheckKind.circularImport)),
-        _grouped(run.count(CheckKind.duplicateCode)),
-        _grouped(run.count(CheckKind.highComplexity)),
-        _grouped(run.dependencyFindings.length),
-      ];
+    run.project.name,
+    _grouped(run.count(CheckKind.deadCode)),
+    _grouped(run.count(CheckKind.circularImport)),
+    _grouped(run.count(CheckKind.duplicateCode)),
+    _grouped(run.count(CheckKind.highComplexity)),
+    _grouped(run.dependencyFindings.length),
+  ];
 
   /// One score for a single package, or the range across several.
   String _healthSummary(List<HealthScore> scores) {
@@ -168,16 +177,16 @@ class RunReport {
   }
 
   String _healthTable(ProjectRun run) => _table(
-        ['Package', 'Score', 'Grade'],
+    ['Package', 'Score', 'Grade'],
+    [
+      for (final health in run.healthScores)
         [
-          for (final health in run.healthScores)
-            [
-              health.package ?? run.project.name,
-              '${health.score}',
-              health.grade ?? _Layout.noValue,
-            ],
+          health.package ?? run.project.name,
+          '${health.score}',
+          health.grade,
         ],
-      );
+    ],
+  );
 
   /// A titled table of [findings], or nothing when there are none. With a
   /// [limit], only the first findings are listed and the title says so.
@@ -190,8 +199,9 @@ class RunReport {
   }) {
     if (findings.isEmpty) return const [];
     final listed = limit == null ? findings : findings.take(limit).toList();
-    final shown =
-        listed.length == findings.length ? '' : ', top ${listed.length} shown';
+    final shown = listed.length == findings.length
+        ? ''
+        : ', top ${listed.length} shown';
     return [
       '## $title (${_grouped(findings.length)}$shown)',
       _table(headers, [for (final finding in listed) row(finding)]),
@@ -208,16 +218,16 @@ class RunReport {
   }
 
   String _table(List<String> headers, List<List<String>> rows) => [
-        _tableRow(headers),
-        _tableRow([for (final _ in headers) '---']),
-        for (final row in rows) _tableRow(row),
-      ].join('\n');
+    _tableRow(headers),
+    _tableRow([for (final _ in headers) '---']),
+    for (final row in rows) _tableRow(row),
+  ].join('\n');
 
   String _tableRow(List<String> cells) => '| ${cells.join(' | ')} |';
 
   String _seconds(Duration elapsed) {
-    final seconds =
-        (elapsed.inMilliseconds / _Layout.millisecondsPerSecond).round();
+    final seconds = (elapsed.inMilliseconds / _Layout.millisecondsPerSecond)
+        .round();
     return '$seconds s';
   }
 

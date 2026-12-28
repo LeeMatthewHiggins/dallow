@@ -3,22 +3,14 @@ import 'package:dallow/dallow.dart';
 import 'project.dart';
 
 abstract final class _Patterns {
-  static final health = RegExp(r'score: (\d+)/100 \(grade ([A-F])');
   static final cycleSize = RegExp(r'among (\d+) files');
   static final complexity = RegExp(r'complexity (\d+)');
   static final duplicateTokens = RegExp(r'\((\d+) tokens\)');
   static final commitSha = RegExp(r'^[0-9a-f]{40}$');
 }
 
-/// A project health score and its grade.
-class HealthScore {
-  const HealthScore({required this.package, required this.score, this.grade});
-
-  /// The package the score belongs to, or null for a single-package project.
-  final String? package;
-  final int score;
-  final String? grade;
-}
+/// A health score paired with the package it belongs to.
+typedef HealthScore = ({String? package, int score, String grade});
 
 /// What dallow reported for one [ReferenceProject].
 class ProjectRun {
@@ -54,20 +46,20 @@ class ProjectRun {
 
   /// The dependency findings of every kind.
   List<Finding> get dependencyFindings => [
-        ...of(CheckKind.unusedDependency),
-        ...of(CheckKind.missingDependency),
-        ...of(CheckKind.misplacedDependency),
-      ];
+    ...of(CheckKind.unusedDependency),
+    ...of(CheckKind.missingDependency),
+    ...of(CheckKind.misplacedDependency),
+  ];
 
   /// One score per analysed package, lowest first.
   List<HealthScore> get healthScores {
     final scores = [
       for (final finding in of(CheckKind.projectHealth))
-        if (_Patterns.health.firstMatch(finding.message) case final match?)
-          HealthScore(
+        if (finding.health case final health?)
+          (
             package: finding.package,
-            score: int.parse(match.group(1)!),
-            grade: match.group(2),
+            score: health.score,
+            grade: health.grade,
           ),
     ];
     return scores..sort((a, b) => a.score.compareTo(b.score));

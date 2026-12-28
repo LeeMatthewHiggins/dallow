@@ -57,15 +57,23 @@ void main() {
           Platform.resolvedExecutable,
           ['run', 'bin/dallow.dart', 'analyze', '--help'],
         );
-        final flags = longFlag
-            .allMatches('${help.stdout}')
-            .map((match) => match.group(1)!)
-            .toSet()
-          ..remove('help');
+        expect(help.exitCode, 0, reason: '${help.stderr}');
+        final flags =
+            longFlag
+                .allMatches('${help.stdout}')
+                .map((match) => match.group(1)!)
+                .toSet()
+              ..remove('help');
 
         expect(flags, isNotEmpty);
         for (final flag in flags) {
           expect(skill, contains('`--$flag`'), reason: '--$flag');
+        }
+        for (final path in ['README.md', 'tool/TOOL.md']) {
+          final doc = File(path).readAsStringSync();
+          for (final flag in flags) {
+            expect(doc, contains('--$flag'), reason: '$path lacks --$flag');
+          }
         }
       },
       timeout: const Timeout(Duration(minutes: 2)),
@@ -104,9 +112,10 @@ void main() {
     });
 
     test('lists only paths that exist', () {
-      final paths = RegExp(r'^\| `([^`]+)` \|', multiLine: true)
-          .allMatches(agents)
-          .map((match) => match.group(1)!);
+      final paths = RegExp(
+        r'^\| `([^`]+)` \|',
+        multiLine: true,
+      ).allMatches(agents).map((match) => match.group(1)!);
 
       expect(paths, isNotEmpty);
       for (final path in paths) {

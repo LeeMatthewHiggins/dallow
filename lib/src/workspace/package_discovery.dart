@@ -127,7 +127,8 @@ List<String> _expandGlobs(
   for (final dir in _allPackageDirs(root)) {
     final relative = p.relative(dir, from: root);
     final posix = p.split(relative).join('/');
-    final isMember = include.any((re) => re.hasMatch(posix)) &&
+    final isMember =
+        include.any((re) => re.hasMatch(posix)) &&
         !exclude.any((re) => re.hasMatch(posix));
     if (isMember) matched.add(dir);
   }
@@ -188,7 +189,8 @@ class UnsupportedGlobException implements Exception {
   final String reason;
 
   @override
-  String toString() => 'Unsupported workspace glob "$glob": $reason. Supported '
+  String toString() =>
+      'Unsupported workspace glob "$glob": $reason. Supported '
       'syntax is *, **, ?, and {a,b} brace alternation.';
 }
 

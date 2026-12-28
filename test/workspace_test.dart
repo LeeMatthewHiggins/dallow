@@ -29,7 +29,9 @@ void main() {
 
     test('honours the melos `ignore:` list', () {
       expect(
-          _relativeRoots(discovery, root), isNot(contains('packages/ignored')));
+        _relativeRoots(discovery, root),
+        isNot(contains('packages/ignored')),
+      );
     });
 
     test('never collects pubspecs under skipped dirs (.symlinks)', () {
@@ -153,14 +155,16 @@ void main() {
     });
 
     test("surfaces alpha's dead-code finding, attributed to alpha", () {
-      final deadCode = forPackage('packages/alpha')
-          .where((f) => f.kind == CheckKind.deadCode);
+      final deadCode = forPackage(
+        'packages/alpha',
+      ).where((f) => f.kind == CheckKind.deadCode);
       expect(deadCode.map((f) => f.symbol), contains('deadAlphaSymbol'));
     });
 
     test("surfaces beta's missing-dependency error, attributed to beta", () {
-      final missing = forPackage('packages/beta')
-          .where((f) => f.kind == CheckKind.missingDependency);
+      final missing = forPackage(
+        'packages/beta',
+      ).where((f) => f.kind == CheckKind.missingDependency);
       expect(missing.map((f) => f.symbol), contains('collection'));
     });
 

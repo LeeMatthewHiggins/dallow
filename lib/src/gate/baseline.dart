@@ -22,12 +22,12 @@ class BaselineEntry {
   final String? message;
 
   Map<String, Object?> toJson() => {
-        'fingerprint': fingerprint,
-        if (kind != null) 'kind': kind,
-        if (file != null) 'file': file,
-        if (symbol != null) 'symbol': symbol,
-        if (message != null) 'message': message,
-      };
+    'fingerprint': fingerprint,
+    if (kind != null) 'kind': kind,
+    if (file != null) 'file': file,
+    if (symbol != null) 'symbol': symbol,
+    if (message != null) 'message': message,
+  };
 }
 
 /// A set of known-and-accepted findings, identified by [fingerprintOf], that
@@ -36,7 +36,7 @@ class BaselineEntry {
 /// *after* the baseline was captured.
 class Baseline {
   Baseline._(this.entries)
-      : fingerprints = {for (final e in entries) e.fingerprint};
+    : fingerprints = {for (final e in entries) e.fingerprint};
 
   /// Captures the current [findings] as a baseline, de-duplicating findings
   /// that share a fingerprint.
@@ -141,9 +141,9 @@ class Baseline {
   String encode() {
     const encoder = JsonEncoder.withIndent('  ');
     return '${encoder.convert({
-          'version': currentVersion,
-          'findings': [for (final e in entries) e.toJson()],
-        })}\n';
+      'version': currentVersion,
+      'findings': [for (final e in entries) e.toJson()],
+    })}\n';
   }
 }
 

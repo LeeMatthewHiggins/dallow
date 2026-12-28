@@ -34,15 +34,15 @@ class CircularImportCheck {
       if (component.length < minCycleSize) continue;
       if (maxCycleSize != null && component.length > maxCycleSize) continue;
 
-      final cycle = component
-          .map((f) => p.relative(f, from: graph.rootPath))
-          .toList()
-        ..sort();
+      final cycle =
+          component.map((f) => p.relative(f, from: graph.rootPath)).toList()
+            ..sort();
       findings.add(
         Finding(
           kind: CheckKind.circularImport,
           severity: Severity.warning,
-          message: 'Dependency cycle among ${cycle.length} files: '
+          message:
+              'Dependency cycle among ${cycle.length} files: '
               '${_summarise(cycle)}.',
           file: cycle.first,
         ),
@@ -78,11 +78,13 @@ class CircularImportCheck {
       for (final next in graph[node] ?? const <String>{}) {
         if (!index.containsKey(next)) {
           strongConnect(next);
-          lowLink[node] =
-              lowLink[node]! < lowLink[next]! ? lowLink[node]! : lowLink[next]!;
+          lowLink[node] = lowLink[node]! < lowLink[next]!
+              ? lowLink[node]!
+              : lowLink[next]!;
         } else if (onStack.contains(next)) {
-          lowLink[node] =
-              lowLink[node]! < index[next]! ? lowLink[node]! : index[next]!;
+          lowLink[node] = lowLink[node]! < index[next]!
+              ? lowLink[node]!
+              : index[next]!;
         }
       }
 

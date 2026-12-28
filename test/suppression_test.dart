@@ -10,15 +10,14 @@ Finding _finding({
   String file = 'lib/a.dart',
   int? line = 10,
   String symbol = 'foo',
-}) =>
-    Finding(
-      kind: kind,
-      severity: Severity.warning,
-      message: 'Unused $symbol',
-      file: file,
-      line: line,
-      symbol: symbol,
-    );
+}) => Finding(
+  kind: kind,
+  severity: Severity.warning,
+  message: 'Unused $symbol',
+  file: file,
+  line: line,
+  symbol: symbol,
+);
 
 void main() {
   group('IgnoreDirective.suppresses', () {
@@ -62,8 +61,11 @@ void main() {
     });
 
     test('a scoped directive with an empty kind set matches nothing', () {
-      final empty =
-          IgnoreDirective(file: 'lib/a.dart', line: 10, kinds: <CheckKind>{});
+      final empty = IgnoreDirective(
+        file: 'lib/a.dart',
+        line: 10,
+        kinds: <CheckKind>{},
+      );
       expect(empty.suppresses(_finding()), isFalse);
     });
   });
@@ -171,8 +173,10 @@ int b = 2;
 // dallow-ignore: not-a-real-kind
 int a = 1;
 ''');
-      final directive =
-          const SuppressionScanner().scan(dir.path).directives.single;
+      final directive = const SuppressionScanner()
+          .scan(dir.path)
+          .directives
+          .single;
       expect(directive.kinds, isEmpty);
     });
   });
@@ -204,8 +208,9 @@ int a = 1;
           : '// dallow-ignore: $scopedKind';
       final header = withIgnore ? '$comment\n' : '';
       // a_dup.dart sorts first, so the finding is anchored to it.
-      File(p.join(dir.path, 'a_dup.dart'))
-          .writeAsStringSync('${header}int alpha$block');
+      File(
+        p.join(dir.path, 'a_dup.dart'),
+      ).writeAsStringSync('${header}int alpha$block');
       File(p.join(dir.path, 'b_dup.dart')).writeAsStringSync('int beta$block');
     }
 
@@ -234,20 +239,23 @@ int a = 1;
       );
     });
 
-    test('a matching scoped directive suppresses; a mismatched one does not',
-        () {
-      writePair(withIgnore: true, scopedKind: 'duplicate-code');
-      var gated =
-          const SuppressionScanner().scan(dir.path).apply(dupFindings());
-      expect(gated.where((f) => f.kind == CheckKind.duplicateCode), isEmpty);
+    test(
+      'a matching scoped directive suppresses; a mismatched one does not',
+      () {
+        writePair(withIgnore: true, scopedKind: 'duplicate-code');
+        var gated = const SuppressionScanner()
+            .scan(dir.path)
+            .apply(dupFindings());
+        expect(gated.where((f) => f.kind == CheckKind.duplicateCode), isEmpty);
 
-      writePair(withIgnore: true, scopedKind: 'dead-code');
-      gated = const SuppressionScanner().scan(dir.path).apply(dupFindings());
-      expect(
-        gated.where((f) => f.kind == CheckKind.duplicateCode),
-        isNotEmpty,
-        reason: 'a dead-code scope must not silence a duplicate-code finding',
-      );
-    });
+        writePair(withIgnore: true, scopedKind: 'dead-code');
+        gated = const SuppressionScanner().scan(dir.path).apply(dupFindings());
+        expect(
+          gated.where((f) => f.kind == CheckKind.duplicateCode),
+          isNotEmpty,
+          reason: 'a dead-code scope must not silence a duplicate-code finding',
+        );
+      },
+    );
   });
 }

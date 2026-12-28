@@ -57,18 +57,18 @@ abstract final class _Tests {
 /// stays reachable; only findings located *in* them are dropped.
 class SourceScope {
   SourceScope({required String root, required DallowConfig config})
-      : _root = root,
-        _reportGenerated = config.reportGenerated,
-        _excluded = _PathMatcher(config.exclude),
-        _duplicationExcluded = _PathMatcher([
-          ...config.duplicationExclude,
-          if (!config.duplicationIncludesTests) ..._Tests.directories,
-        ]),
-        _generatedByName = _PathMatcher([
-          ..._Generated.patterns,
-          ...config.generatedPatterns,
-        ]),
-        _localizations = LocalizationOutput.forPackage(root);
+    : _root = root,
+      _reportGenerated = config.reportGenerated,
+      _excluded = _PathMatcher(config.exclude),
+      _duplicationExcluded = _PathMatcher([
+        ...config.duplicationExclude,
+        if (!config.duplicationIncludesTests) ..._Tests.directories,
+      ]),
+      _generatedByName = _PathMatcher([
+        ..._Generated.patterns,
+        ...config.generatedPatterns,
+      ]),
+      _localizations = LocalizationOutput.forPackage(root);
 
   final String _root;
   final bool _reportGenerated;
@@ -81,12 +81,12 @@ class SourceScope {
   /// Whether the file at [relativePath] (relative to the package root) is
   /// generated code.
   bool isGenerated(String relativePath) => _generatedCache.putIfAbsent(
-        relativePath,
-        () =>
-            _generatedByName.matches(relativePath) ||
-            _localizations.contains(_posix(relativePath)) ||
-            _hasGeneratedHeader(relativePath),
-      );
+    relativePath,
+    () =>
+        _generatedByName.matches(relativePath) ||
+        _localizations.contains(_posix(relativePath)) ||
+        _hasGeneratedHeader(relativePath),
+  );
 
   /// Whether findings located in [relativePath] are reported.
   bool reports(String relativePath) {
@@ -134,8 +134,8 @@ class SourceScope {
 /// a `/` is matched against the whole path (`lib/l10n/**`).
 class _PathMatcher {
   _PathMatcher(List<String> patterns)
-      : _byName = _compile(patterns.where((g) => !g.contains(_separator))),
-        _byPath = _compile(patterns.where((g) => g.contains(_separator)));
+    : _byName = _compile(patterns.where((g) => !g.contains(_separator))),
+      _byPath = _compile(patterns.where((g) => g.contains(_separator)));
 
   static const _separator = '/';
 
@@ -143,8 +143,8 @@ class _PathMatcher {
   final List<Glob> _byPath;
 
   static List<Glob> _compile(Iterable<String> patterns) => [
-        for (final pattern in patterns) Glob(pattern, context: p.posix),
-      ];
+    for (final pattern in patterns) Glob(pattern, context: p.posix),
+  ];
 
   bool matches(String relativePath) {
     final posixPath = p.split(p.normalize(relativePath)).join(_separator);

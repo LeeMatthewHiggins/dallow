@@ -54,29 +54,29 @@ class SarifReporter {
   }
 
   Map<String, Object?> _rule(CheckKind kind) => {
-        'id': kind.id,
-        'name': kind.name,
-        'shortDescription': {'text': _ruleDescriptions[kind]!},
-        'defaultConfiguration': {'level': _sarifLevel(_ruleSeverities[kind]!)},
-      };
+    'id': kind.id,
+    'name': kind.name,
+    'shortDescription': {'text': _ruleDescriptions[kind]!},
+    'defaultConfiguration': {'level': _sarifLevel(_ruleSeverities[kind]!)},
+  };
 
   Map<String, Object?> _result(Finding finding) => {
-        'ruleId': finding.kind.id,
-        'level': _sarifLevel(finding.severity),
-        'message': {'text': finding.message},
-        // A SARIF location is only displayable when it pins a line, so emit one
-        // exclusively for findings that carry both a file and a line. See the
-        // class doc comment for why file-only findings get no `locations`.
-        if (finding.file != null && finding.line != null)
-          'locations': [_location(finding)],
-      };
+    'ruleId': finding.kind.id,
+    'level': _sarifLevel(finding.severity),
+    'message': {'text': finding.message},
+    // A SARIF location is only displayable when it pins a line, so emit one
+    // exclusively for findings that carry both a file and a line. See the
+    // class doc comment for why file-only findings get no `locations`.
+    if (finding.file != null && finding.line != null)
+      'locations': [_location(finding)],
+  };
 
   Map<String, Object?> _location(Finding finding) => {
-        'physicalLocation': {
-          'artifactLocation': {'uri': _uri(finding.file!)},
-          'region': {'startLine': finding.line},
-        },
-      };
+    'physicalLocation': {
+      'artifactLocation': {'uri': _uri(finding.file!)},
+      'region': {'startLine': finding.line},
+    },
+  };
 
   /// SARIF artifact URIs are relative POSIX paths regardless of host OS.
   String _uri(String file) => p.posix.joinAll(p.split(file));
@@ -128,7 +128,7 @@ const _ruleDescriptions = <CheckKind, String>{
       'A function whose cyclomatic complexity exceeds the threshold.',
   CheckKind.unresolvedSource:
       'A file or internal import the analyzer could not resolve, leaving a '
-          'hole in the symbol graph.',
+      'hole in the symbol graph.',
   CheckKind.projectHealth: 'An aggregate project-health score (0–100).',
   CheckKind.unusedIgnore: 'A dallow-ignore directive that suppressed nothing.',
 };

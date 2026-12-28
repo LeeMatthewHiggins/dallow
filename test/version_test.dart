@@ -10,13 +10,15 @@ void main() {
     expect(dallowVersion, pubspec['version']);
   });
 
-  test('analyzerVersion matches the resolved analyzer in pubspec.lock',
-      () async {
-    final lock = loadYaml(File('pubspec.lock').readAsStringSync()) as Map;
-    final packages = lock['packages'] as Map;
-    final analyzer = packages['analyzer'] as Map;
-    expect(await analyzerVersion(), analyzer['version']);
-  });
+  test(
+    'analyzerVersion matches the resolved analyzer in pubspec.lock',
+    () async {
+      final lock = loadYaml(File('pubspec.lock').readAsStringSync()) as Map;
+      final packages = lock['packages'] as Map;
+      final analyzer = packages['analyzer'] as Map;
+      expect(await analyzerVersion(), analyzer['version']);
+    },
+  );
 
   test('--version prints both versions and exits 0', () async {
     final result = await Process.run(

@@ -26,7 +26,25 @@ enum Severity {
   String get label => name;
 }
 
-/// A single problem discovered during analysis.
+/// The health score of one package, with its corresponding letter grade.
+final class ProjectHealth {
+  ProjectHealth(int score)
+    : score = RangeError.checkValueInInterval(score, 0, maxScore, 'score');
+
+  static const maxScore = 100;
+  static const _grades = {'A': 90, 'B': 80, 'C': 70, 'D': 60};
+
+  final int score;
+
+  String get grade {
+    for (final MapEntry(key: grade, value: lowest) in _grades.entries) {
+      if (score >= lowest) return grade;
+    }
+    return 'F';
+  }
+}
+
+/// A single result of analysis.
 class Finding {
   const Finding({
     required this.kind,
@@ -36,8 +54,12 @@ class Finding {
     this.line,
     this.symbol,
     this.package,
+    this.health,
     this.weight = 1,
-  });
+  }) : assert(
+         health == null || kind == CheckKind.projectHealth,
+         'Only project-health findings carry a score.',
+       );
 
   final CheckKind kind;
   final Severity severity;
@@ -56,6 +78,9 @@ class Finding {
   /// output unchanged.
   final String? package;
 
+  /// The score and grade for a [CheckKind.projectHealth] finding.
+  final ProjectHealth? health;
+
   /// How much this finding counts towards the project health score, relative
   /// to a plain finding of its severity. Most findings weigh 1; a duplicated
   /// block weighs its size in multiples of the minimum reportable block, so
@@ -65,37 +90,43 @@ class Finding {
 
   /// Returns a copy of this finding attributed to [package].
   Finding withPackage(String package) => Finding(
-        kind: kind,
-        severity: severity,
-        message: message,
-        file: file,
-        line: line,
-        symbol: symbol,
-        package: package,
-        weight: weight,
-      );
+    kind: kind,
+    severity: severity,
+    message: message,
+    file: file,
+    line: line,
+    symbol: symbol,
+    package: package,
+    health: health,
+    weight: weight,
+  );
 
   /// Returns a copy of this finding reported at [severity].
   Finding withSeverity(Severity severity) => Finding(
-        kind: kind,
-        severity: severity,
-        message: message,
-        file: file,
-        line: line,
-        symbol: symbol,
-        package: package,
-        weight: weight,
-      );
+    kind: kind,
+    severity: severity,
+    message: message,
+    file: file,
+    line: line,
+    symbol: symbol,
+    package: package,
+    health: health,
+    weight: weight,
+  );
 
   Map<String, Object?> toJson() => {
-        if (package != null) 'package': package,
-        'kind': kind.id,
-        'severity': severity.label,
-        'message': message,
-        if (file != null) 'file': file,
-        if (line != null) 'line': line,
-        if (symbol != null) 'symbol': symbol,
-      };
+    if (package != null) 'package': package,
+    'kind': kind.id,
+    'severity': severity.label,
+    'message': message,
+    if (health case final value?) ...{
+      'score': value.score,
+      'grade': value.grade,
+    },
+    if (file != null) 'file': file,
+    if (line != null) 'line': line,
+    if (symbol != null) 'symbol': symbol,
+  };
 }
 
 /// Orders findings by file, then by line, for stable report output.

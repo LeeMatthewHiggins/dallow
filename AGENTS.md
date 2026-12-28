@@ -6,11 +6,10 @@ packages.
 
 ## Using dallow on a project
 
-Follow [skills/dallow/SKILL.md](skills/dallow/SKILL.md). It covers
-installation, the commands, the JSON output, what each finding kind means and
-how to act on it, configuration, suppression and exit codes.
-
-The short version:
+Follow [skills/dallow/SKILL.md](skills/dallow/SKILL.md) to interpret findings,
+configure checks and set up a CI gate. To get a JSON report, run these
+commands in the target package with Dart 3.11 or later. For Flutter packages,
+use `flutter pub get` for the second step.
 
 ```sh
 dart pub global activate dallow
@@ -18,41 +17,43 @@ dart pub get
 dallow analyze . --format json --fail-on never
 ```
 
-Further reference:
+To add a [score badge](README.md#score-badge) to a project's README, run
+`dallow analyze . --badge dallow.svg --fail-on never`. Each badge covers
+one package.
 
-- [README.md](README.md): every flag, `dallow.yaml`, the health score formula
-  and what counts as used.
-- [doc/open-source-runs.md](doc/open-source-runs.md): what dallow reports on
-  five well-known projects.
-- [doc/fallow-parity.md](doc/fallow-parity.md): what dallow does and does not
-  do, compared with fallow.
+- [README.md](README.md) covers the CLI, configuration, scoring and reachability.
+- [Reference runs](doc/open-source-runs.md) show results on five open-source projects.
+- [Feature comparison](doc/fallow-parity.md) compares dallow with fallow.
 
 ## Working on this repository
 
 | Path | Contents |
 | --- | --- |
-| `bin/dallow.dart` | The CLI: flags, exit codes, the gate |
+| `bin/dallow.dart` | CLI flags, exit codes and the gate |
 | `lib/src/checks/` | One file per check |
 | `lib/src/graph/code_graph.dart` | The resolved symbol graph the checks read |
 | `lib/src/config/` | `dallow.yaml`, generated-code detection |
 | `lib/src/gate/` | Baseline, `--changed-since`, `dallow-ignore` |
-| `lib/src/report/` | Console, JSON, Markdown and SARIF output |
+| `lib/src/report/` | Console, JSON, Markdown and SARIF reports and SVG badges |
 | `test/fixtures/` | One small package per behaviour under test |
-| `tool/reference_runs.dart` | Regenerates the pages under `doc/` |
+| `tool/reference_runs.dart` | Regenerates `doc/open-source-runs.md` and `doc/runs/` |
 
-Before finishing a change, all of these must pass:
+Run all four checks before finishing a change. They must pass.
 
 ```sh
 dart format --output=none --set-exit-if-changed .
 dart analyze --fatal-infos
 dart test
-dart run bin/dallow.dart analyze . --fail-on warning
+dart run bin/dallow.dart analyze . --fail-on warning --badge doc/dallow.svg
 ```
 
-Conventions:
+Include the regenerated badge if it changed. CI compares it with a fresh
+render and runs `dart pub publish --dry-run` from a clean checkout.
+
+### Conventions
 
 - Lints come from `very_good_analysis`.
-- Name constants and group them in private classes; avoid literal values.
+- Use named constants grouped in private classes.
 - Keep functions under a cyclomatic complexity of 10. dallow gates itself.
 - A false "dead" finding is worse than a missed one. A fix for a false
   positive comes with a fixture under `test/fixtures/` and a test that fails

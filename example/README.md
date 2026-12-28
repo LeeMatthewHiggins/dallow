@@ -1,56 +1,74 @@
 # dallow examples
 
-dallow is primarily a command-line tool, so most examples below are
-invocations. Activate it once, then run it against any Dart or Flutter package.
+Install dallow once with Dart 3.11 or later. Run the remaining commands from
+the root of the package you want to check. For Flutter, use `flutter pub get`
+in place of `dart pub get`.
 
 ```sh
 dart pub global activate dallow
+dart pub get
+dallow analyze .
 ```
 
-To drive the same analysis from Dart code, see [example.dart](example.dart).
+To run the checks from Dart code, see [example.dart](example.dart).
 
-## Analyse a package
+## Add a score badge to your README
 
-Run every check against the current directory:
+Generate an SVG showing your package's health score and letter grade.
 
 ```sh
-dallow analyze
+dallow analyze . --badge dallow.svg --fail-on never
 ```
 
-…or point it at a path:
+Commit `dallow.svg` alongside your README and add this Markdown to the README.
+
+```md
+[![Dallow score](dallow.svg)](https://pub.dev/packages/dallow)
+```
+
+Rerun the command and commit the updated SVG when your score changes.
+The [score badge](../README.md#score-badge) uses the whole package, even
+when you filter the report. Use a separate file for each package in a
+monorepo.
 
 ```sh
-dallow analyze path/to/your/package
+dallow analyze packages/app --badge docs/app.svg --fail-on never
 ```
+
+This creates `docs/` in the working directory if needed. Use
+`docs/app.svg` as the image path in the repository's root README.
 
 ## Run a single check
 
 ```sh
-dallow dead-code      # reachability-based dead code
-dallow deps           # dependency hygiene (unused / missing / misplaced)
-dallow circular       # import cycles
-dallow duplication    # duplicated token blocks
-dallow complexity     # cyclomatic complexity + project health score
+dallow dead-code      # unreachable symbols and members
+dallow deps           # unused, missing or misplaced dependencies
+dallow circular       # import and export cycles
+dallow duplication    # repeated blocks of code
+dallow complexity     # cyclomatic complexity and a complexity-only score
 ```
 
 ## Gate a pull request
 
-Fail CI only on findings a branch *introduces*, ignoring the existing backlog:
+Fail CI on warnings or errors in files changed since the branch split from
+`origin/main`. This includes older findings in those files. Package-wide
+and `pubspec.yaml` findings are always included.
 
 ```sh
 dallow analyze . --changed-since origin/main --fail-on warning
 ```
 
-Or adopt the gate on a dirty codebase with a baseline:
+To accept existing findings, capture them once and commit the baseline.
+Use the second command in CI to check for findings outside that baseline.
 
 ```sh
-dallow analyze . --write-baseline .dallow-baseline.json   # capture today's findings
+dallow analyze . --write-baseline .dallow-baseline.json
 dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 ```
 
 ## Configure a package
 
-Keep thresholds and ignored paths in a `dallow.yaml` at the package root:
+Save project settings in `dallow.yaml` at the package root.
 
 ```yaml
 exclude:
@@ -62,17 +80,21 @@ complexity:
 
 ## Scan a monorepo
 
-Analyse every member package (melos / pub-workspace / nested) in one run:
+Use `-r` for a melos workspace, a pub workspace or nested packages.
 
 ```sh
 dallow analyze -r . --fail-on warning
 ```
 
-## Emit SARIF for code scanning
+## Save a report
+
+Use JSON for scripts or SARIF for code scanning. With `--fail-on never`,
+findings leave the exit code at zero. Usage and analysis errors still fail.
 
 ```sh
-dallow analyze . --format sarif > dallow.sarif
+dallow analyze . --format json --fail-on never > dallow.json
+dallow analyze . --format sarif --fail-on never > dallow.sarif
 ```
 
 See the [package README](../README.md) for the full flag reference, exit
-codes, and inline `dallow-ignore` suppression.
+codes and inline `dallow-ignore` comments.

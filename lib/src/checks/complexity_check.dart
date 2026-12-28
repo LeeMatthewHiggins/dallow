@@ -23,14 +23,15 @@ class ComplexityCheck {
     bool Function(String relativePath)? include,
   }) {
     final threshold = maxComplexity ?? defaultMaxComplexity;
-    final functions = graph.functions
-        .where((f) => include == null || include(f.relativePath))
-        .toList(growable: false)
-      ..sort((a, b) {
-        final byFile = a.relativePath.compareTo(b.relativePath);
-        if (byFile != 0) return byFile;
-        return a.line.compareTo(b.line);
-      });
+    final functions =
+        graph.functions
+            .where((f) => include == null || include(f.relativePath))
+            .toList(growable: false)
+          ..sort((a, b) {
+            final byFile = a.relativePath.compareTo(b.relativePath);
+            if (byFile != 0) return byFile;
+            return a.line.compareTo(b.line);
+          });
 
     final findings = <Finding>[];
     for (final function in functions) {
@@ -42,7 +43,8 @@ class ComplexityCheck {
         Finding(
           kind: CheckKind.highComplexity,
           severity: severity,
-          message: "Function '${function.symbol}' has cyclomatic complexity "
+          message:
+              "Function '${function.symbol}' has cyclomatic complexity "
               '${function.complexity}; maximum is $threshold.',
           file: function.relativePath,
           line: function.line,
@@ -60,7 +62,6 @@ class ComplexityCheck {
 }
 
 abstract final class _Health {
-  static const maxScore = 100;
   static const maxComplexityPenalty = 60;
   static const maxFindingsPenalty = 40;
 
@@ -75,10 +76,6 @@ abstract final class _Health {
   static const errorSeverityWeight = 2.0;
   static const warningSeverityWeight = 1.0;
   static const infoSeverityWeight = 0.25;
-
-  /// The lowest score that earns each grade, best first.
-  static const grades = {'A': 90, 'B': 80, 'C': 70, 'D': 60};
-  static const lowestGrade = 'F';
 }
 
 /// The complexity measurements of one package and the health score derived
@@ -108,14 +105,16 @@ class ComplexityResult {
   int get declaredFunctionCount => functions.where((f) => !f.isClosure).length;
 
   Finding healthFinding({required Iterable<Finding> otherFindings}) {
-    final score = healthScore(otherFindings: otherFindings);
+    final health = ProjectHealth(healthScore(otherFindings: otherFindings));
     final weighted = _weightedFindings(otherFindings);
 
     return Finding(
       kind: CheckKind.projectHealth,
       severity: Severity.info,
-      message: 'Project health score: $score/${_Health.maxScore} '
-          '(grade ${gradeFor(score)}; $declaredFunctionCount function(s) '
+      health: health,
+      message:
+          'Project health score: ${health.score}/${ProjectHealth.maxScore} '
+          '(grade ${health.grade}; $declaredFunctionCount function(s) '
           'analysed, ${findings.length} over the complexity limit; '
           'complexity penalty ${_complexityPenalty()}; findings penalty '
           '${_findingPenalty(otherFindings)} from '
@@ -124,19 +123,11 @@ class ComplexityResult {
   }
 
   int healthScore({required Iterable<Finding> otherFindings}) {
-    final score = _Health.maxScore -
+    final score =
+        ProjectHealth.maxScore -
         _complexityPenalty() -
         _findingPenalty(otherFindings);
-    return score.clamp(0, _Health.maxScore);
-  }
-
-  /// The letter grade for a health [score]: A from 90, B from 80, C from 70,
-  /// D from 60, otherwise F.
-  static String gradeFor(int score) {
-    for (final MapEntry(key: grade, value: lowest) in _Health.grades.entries) {
-      if (score >= lowest) return grade;
-    }
-    return _Health.lowestGrade;
+    return score.clamp(0, ProjectHealth.maxScore);
   }
 
   int get _denominator => math.max(1, declaredFunctionCount);

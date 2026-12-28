@@ -95,8 +95,10 @@ class _MarkdownReporter implements Reporter {
       final line = finding.line != null ? ':${finding.line}' : '';
       final file = finding.file != null ? '`${finding.file}$line`' : '';
       final package = finding.package != null ? '`${finding.package}`' : '';
-      final location =
-          [package, file].where((part) => part.isNotEmpty).join(' ');
+      final location = [
+        package,
+        file,
+      ].where((part) => part.isNotEmpty).join(' ');
       buffer.writeln(
         '| ${finding.severity.label} | ${finding.kind.id} | $location | '
         '${finding.message} |',

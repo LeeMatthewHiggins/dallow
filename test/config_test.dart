@@ -205,9 +205,9 @@ complexity:
 
   group('the dallow command', timeout: const Timeout(Duration(minutes: 2)), () {
     Future<ProcessResult> dallow(List<String> args) => Process.run(
-          Platform.resolvedExecutable,
-          ['run', 'bin/dallow.dart', ...args],
-        );
+      Platform.resolvedExecutable,
+      ['run', 'bin/dallow.dart', ...args],
+    );
 
     test('takes fail-on from dallow.yaml, and a flag overrides it', () async {
       final configuredRun = await dallow(['complexity', configured]);

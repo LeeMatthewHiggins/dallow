@@ -416,23 +416,25 @@ void main() {
   group('duplication check', () {
     final duplicationFixture = p.absolute('test', 'fixtures', 'duplication');
 
-    test('reports duplicated token blocks with every occurrence location',
-        () async {
-      final findings = await analyze(
-        duplicationFixture,
-        checks: {Check.duplication},
-        minBlockSize: smallBlockSize,
-      );
+    test(
+      'reports duplicated token blocks with every occurrence location',
+      () async {
+        final findings = await analyze(
+          duplicationFixture,
+          checks: {Check.duplication},
+          minBlockSize: smallBlockSize,
+        );
 
-      expect(findings, hasLength(1));
-      final finding = findings.single;
-      expect(finding.kind, CheckKind.duplicateCode);
-      expect(finding.severity, Severity.warning);
-      expect(finding.file, 'lib/duplicated.dart');
-      expect(finding.line, 1);
-      expect(finding.message, contains('lib/duplicated.dart:1'));
-      expect(finding.message, contains('lib/duplicated.dart:10'));
-    });
+        expect(findings, hasLength(1));
+        final finding = findings.single;
+        expect(finding.kind, CheckKind.duplicateCode);
+        expect(finding.severity, Severity.warning);
+        expect(finding.file, 'lib/duplicated.dart');
+        expect(finding.line, 1);
+        expect(finding.message, contains('lib/duplicated.dart:1'));
+        expect(finding.message, contains('lib/duplicated.dart:10'));
+      },
+    );
 
     test('ignores blocks under the default minimum of 50 tokens', () async {
       final findings = await analyze(
@@ -504,8 +506,11 @@ void main() {
 
   group('complexity check', () {
     final complexityFixture = p.absolute('test', 'fixtures', 'complexity');
-    final switchExpressionFixture =
-        p.absolute('test', 'fixtures', 'switch_expression');
+    final switchExpressionFixture = p.absolute(
+      'test',
+      'fixtures',
+      'switch_expression',
+    );
 
     test('reports functions above the complexity threshold', () async {
       final findings = await analyze(
@@ -514,8 +519,9 @@ void main() {
         maxComplexity: 4,
       );
 
-      final complexityFindings =
-          findings.where((f) => f.kind == CheckKind.highComplexity).toList();
+      final complexityFindings = findings
+          .where((f) => f.kind == CheckKind.highComplexity)
+          .toList();
       expect(complexityFindings, hasLength(1));
 
       final finding = complexityFindings.single;
@@ -588,31 +594,33 @@ void main() {
       expect(health.message, contains('complexity penalty 60'));
     });
 
-    test('includes non-complexity findings in combined analysis health score',
-        () async {
-      final findings = await analyze(
-        fixture,
-        checks: {
-          Check.deadCode,
-          Check.dependencies,
-          Check.circularImports,
-          Check.duplication,
-          Check.complexity,
-        },
-        maxComplexity: 10,
-        allowUnresolved: true,
-      );
+    test(
+      'includes non-complexity findings in combined analysis health score',
+      () async {
+        final findings = await analyze(
+          fixture,
+          checks: {
+            Check.deadCode,
+            Check.dependencies,
+            Check.circularImports,
+            Check.duplication,
+            Check.complexity,
+          },
+          maxComplexity: 10,
+          allowUnresolved: true,
+        );
 
-      final health = findings.singleWhere(
-        (f) => f.kind == CheckKind.projectHealth,
-      );
-      // 18 weighted findings across 35 declared functions is 51 per hundred,
-      // which hits the findings cap of 40.
-      expect(health.message, contains('Project health score: 60/100'));
-      expect(health.message, contains('35 function(s) analysed'));
-      expect(health.message, contains('complexity penalty 0'));
-      expect(health.message, contains('findings penalty 40 from 18.0'));
-    });
+        final health = findings.singleWhere(
+          (f) => f.kind == CheckKind.projectHealth,
+        );
+        // 18 weighted findings across 35 declared functions is 51 per hundred,
+        // which hits the findings cap of 40.
+        expect(health.message, contains('Project health score: 60/100'));
+        expect(health.message, contains('35 function(s) analysed'));
+        expect(health.message, contains('complexity penalty 0'));
+        expect(health.message, contains('findings penalty 40 from 18.0'));
+      },
+    );
   });
 
   group('exit-code gate', () {
@@ -689,23 +697,25 @@ void main() {
   group('unresolved source guard', () {
     final unresolvedFixture = p.absolute('test', 'fixtures', 'unresolved');
 
-    test('refuses to analyse when an internal import cannot be resolved',
-        () async {
-      await expectLater(
-        analyze(unresolvedFixture, checks: {Check.deadCode}),
-        throwsA(
-          isA<UnresolvedSourceException>().having(
-            (e) => e.message,
-            'message',
-            allOf(
-              contains("import 'package:unresolved/src/missing.dart'"),
-              contains('lib/unresolved.dart'),
-              contains('--allow-unresolved'),
+    test(
+      'refuses to analyse when an internal import cannot be resolved',
+      () async {
+        await expectLater(
+          analyze(unresolvedFixture, checks: {Check.deadCode}),
+          throwsA(
+            isA<UnresolvedSourceException>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains("import 'package:unresolved/src/missing.dart'"),
+                contains('lib/unresolved.dart'),
+                contains('--allow-unresolved'),
+              ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
 
     test('reports the gap as a finding when allowed to continue', () async {
       final findings = await analyze(
@@ -752,33 +762,32 @@ void main() {
 
   group('health score weighting', () {
     FunctionComplexity function({bool isClosure = false}) => FunctionComplexity(
-          symbol: 'f',
-          relativePath: 'lib/f.dart',
-          line: 1,
-          complexity: 1,
-          isClosure: isClosure,
-        );
+      symbol: 'f',
+      relativePath: 'lib/f.dart',
+      line: 1,
+      complexity: 1,
+      isClosure: isClosure,
+    );
 
     Finding overLimit(Severity severity) => Finding(
-          kind: CheckKind.highComplexity,
-          severity: severity,
-          message: 'over',
-        );
+      kind: CheckKind.highComplexity,
+      severity: severity,
+      message: 'over',
+    );
 
     /// A result over a hundred declared functions, so one weighted finding
     /// costs exactly one point and one function over the limit costs four.
     ComplexityResult hundredFunctions({
       List<Finding> findings = const [],
       int closures = 0,
-    }) =>
-        ComplexityResult(
-          maxComplexity: defaultMaxComplexity,
-          functions: [
-            for (var i = 0; i < 100; i++) function(),
-            for (var i = 0; i < closures; i++) function(isClosure: true),
-          ],
-          findings: findings,
-        );
+    }) => ComplexityResult(
+      maxComplexity: defaultMaxComplexity,
+      functions: [
+        for (var i = 0; i < 100; i++) function(),
+        for (var i = 0; i < closures; i++) function(isClosure: true),
+      ],
+      findings: findings,
+    );
 
     ComplexityResult empty() => hundredFunctions();
 
@@ -815,12 +824,12 @@ void main() {
     });
 
     test('grades run from A at 90 down to F below 60', () {
-      expect(ComplexityResult.gradeFor(100), 'A');
-      expect(ComplexityResult.gradeFor(90), 'A');
-      expect(ComplexityResult.gradeFor(89), 'B');
-      expect(ComplexityResult.gradeFor(70), 'C');
-      expect(ComplexityResult.gradeFor(60), 'D');
-      expect(ComplexityResult.gradeFor(59), 'F');
+      expect(ProjectHealth(100).grade, 'A');
+      expect(ProjectHealth(90).grade, 'A');
+      expect(ProjectHealth(89).grade, 'B');
+      expect(ProjectHealth(70).grade, 'C');
+      expect(ProjectHealth(60).grade, 'D');
+      expect(ProjectHealth(59).grade, 'F');
     });
 
     test('a large duplicate block costs more than a small one', () {
