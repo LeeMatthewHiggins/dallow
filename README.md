@@ -200,7 +200,7 @@ for a finding without a line. To cover a block, put
 `// dallow-ignore-start: duplicate-code` above it and `// dallow-ignore-end`
 below it. Only findings that start in the range match. Both forms accept
 comma-separated kinds. Omit the colon and list to suppress all kinds.
-An unmatched start suppresses nothing. Pass
+An unmatched start or end suppresses nothing. Pass
 `--report-unused-ignores` to find redundant comments.
 
 ## Configuration

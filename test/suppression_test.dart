@@ -172,6 +172,24 @@ int value = 1;
       expect(scan.unusedFindings, isEmpty);
     });
 
+    test('orphan ends are unused before and after a balanced range', () {
+      write('s.dart', '''
+// dallow-ignore-end
+int a = 1;
+// dallow-ignore-start
+int b = 2;
+// dallow-ignore-end
+// dallow-ignore-end
+int c = 3;
+''');
+      final scan = const SuppressionScanner().scan(dir.path);
+      final kept = scan.apply([
+        for (final line in [2, 4, 7]) _finding(file: 's.dart', line: line),
+      ]);
+      expect(kept.map((f) => f.line), [2, 7]);
+      expect(scan.unusedFindings.map((f) => f.line), [1, 6]);
+    });
+
     test('nested ranges match the start line and kind of a finding', () {
       write('s.dart', '''
 int a = 1;
