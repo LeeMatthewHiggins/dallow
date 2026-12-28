@@ -307,6 +307,7 @@ abstract class _CheckCommand extends Command<int> {
     }
 
     final findings = result ?? const <Finding>[];
+    final measured = result == null ? null : duplication;
     final gated = await _applyGate(findings, root);
     // Validate gate inputs before writing, but keep the whole-package score
     // even when a baseline hides the project-health finding.
@@ -318,10 +319,10 @@ abstract class _CheckCommand extends Command<int> {
       Reporter(
         format,
         hotspots: hotspots?.ranked,
-        duplication: duplication,
+        duplication: measured,
       ).render(gated),
     );
-    return _gateResult(gated, rootConfig, duplication, limit);
+    return _gateResult(gated, rootConfig, measured, limit);
   }
 
   void _validateBoundaries(DallowConfig rootConfig) {
