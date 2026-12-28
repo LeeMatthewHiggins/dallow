@@ -51,6 +51,7 @@ class DallowConfig {
     this.exclude = const [],
     this.entry = const [],
     this.overrides = const [],
+    this.usedAnnotations = const {},
     this.reportGenerated = false,
     this.generatedPatterns = const [],
     this.failOn,
@@ -108,6 +109,9 @@ class DallowConfig {
   /// Per-file rules, in declaration order. Later matches take precedence.
   final List<RuleOverride> overrides;
 
+  /// Annotation names that mark declarations as externally referenced.
+  final Set<String> usedAnnotations;
+
   /// Whether findings located in generated files are reported.
   final bool reportGenerated;
 
@@ -149,6 +153,7 @@ class DallowConfig {
     exclude: exclude,
     entry: entry,
     overrides: overrides,
+    usedAnnotations: usedAnnotations,
     reportGenerated: reportGenerated ?? this.reportGenerated,
     generatedPatterns: generatedPatterns,
     failOn: failOn,
@@ -164,6 +169,8 @@ class DallowConfig {
 }
 
 abstract final class _Keys {
+  static const deadCode = 'dead-code';
+  static const usedAnnotations = 'used-annotations';
   static const entry = 'entry';
   static const overrides = 'overrides';
   static const files = 'files';
@@ -184,6 +191,7 @@ abstract final class _Keys {
   static const maxComplexity = 'max-complexity';
 
   static const Set<String> topLevel = {
+    deadCode,
     entry,
     overrides,
     exclude,
@@ -218,6 +226,7 @@ class _ConfigParser {
       _Keys.report,
       _Keys.patterns,
     });
+    final deadCode = _subsection(root, _Keys.deadCode, {_Keys.usedAnnotations});
     final dependencies = _subsection(root, _Keys.dependencies, {_Keys.ignore});
     final circular = _subsection(root, _Keys.circular, {_Keys.maxCycleSize});
     final duplication = _subsection(root, _Keys.duplication, {
@@ -233,6 +242,7 @@ class _ConfigParser {
       exclude: _globs(root, _Keys.exclude),
       entry: _globs(root, _Keys.entry),
       overrides: _overrides(root),
+      usedAnnotations: _strings(deadCode, _Keys.usedAnnotations).toSet(),
       reportGenerated: _bool(generated, _Keys.report) ?? false,
       generatedPatterns: _globs(generated, _Keys.patterns),
       failOn: _enumValue(root, _Keys.failOn, FailOn.values),

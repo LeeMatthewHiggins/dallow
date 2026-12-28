@@ -13,7 +13,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Area | Parity | Biggest gap |
 | --- | --- | --- |
 | Dead code | Partial | No unused-file kind, no per-kind filters |
-| Generated code and entrypoints | Partial | Annotation-driven entrypoints beyond `vm:entry-point` |
+| Generated code and entrypoints | Partial | Configurable annotations, no framework plugins |
 | Dependency hygiene | Partial | No check for unlisted binaries |
 | Circular imports | Partial | No package-level cycles in a workspace |
 | Duplication | Partial | One normalisation mode, no percentage gate |
@@ -62,9 +62,8 @@ The Dart counterpart of fallow's framework plugins is awareness of generated
 code and of entrypoints declared by annotation. dallow leaves findings in
 generated files (`*.g.dart`, `*.freezed.dart`, `gen-l10n` output,
 banner-marked files, …) out of the report while still resolving them into the
-graph. It treats `@pragma('vm:entry-point')` as an entrypoint. It has no
-plugin mechanism to recognise other annotation-driven entrypoints such as
-routes or dependency-injection registrations before code generation.
+graph. It recognises `@pragma('vm:entry-point')` and names listed in
+`dead-code.used-annotations`, such as routes or injection registrations.
 
 ### Dependencies
 
@@ -246,10 +245,7 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 Ordered by how much each closes the gap for a typical Dart or Flutter team.
 
 1. **Configuration depth.** An `init` command that writes a starter `dallow.yaml`.
-2. **Annotation-driven entrypoints.** Generated code and
-   `@pragma('vm:entry-point')` are handled. A configurable list of
-   annotations that mark a symbol as used would cover the remaining
-   false positives in Flutter apps.
+2. **Framework support.** Presets for common routing and injection annotations.
 3. **Duplication gates.** `--min-lines` and a `--threshold` percentage gate.
 4. **An `unused-file` kind** so a dead
    file is one finding instead of many.

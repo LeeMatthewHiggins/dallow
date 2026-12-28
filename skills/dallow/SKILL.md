@@ -121,8 +121,8 @@ Verify findings before deleting code.
 1. Search the whole repository for the symbol. dallow can miss references
    from sibling packages.
 2. Preserve symbols used by reflection, code generation or native code.
-   Use `@pragma('vm:entry-point')` for VM entrypoints. Document other
-   exceptions with an inline suppression.
+   Use `@pragma('vm:entry-point')` for VM entrypoints. For annotations
+   recognised by a framework, configure `dead-code.used-annotations`.
 3. Delete in small batches, then run `dart analyze` and the tests.
 4. Run dallow again to find code used only by the removed symbols.
 
@@ -179,6 +179,8 @@ fail-on: warning
 rules:
   circular-import: off      # error | warning | info | off, per finding kind
 entry: [lib/src/hooks/**]
+dead-code:
+  used-annotations: [RoutePage, injectable]
 overrides:
   - files: [lib/src/experimental/**]
     rules: {dead-code: info}

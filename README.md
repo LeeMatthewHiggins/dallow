@@ -286,6 +286,8 @@ exclude:
   - lib/legacy/**
   - "*_legacy.dart"
 entry: [lib/src/hooks/**]
+dead-code:
+  used-annotations: [RoutePage, injectable]
 generated:
   report: false
   patterns: ["*.gql.dart"]
@@ -319,6 +321,11 @@ complexity:
   affect the [health score](#health-score).
 - Use `entry` for files loaded by a framework or another external caller.
   dallow keeps their declarations, members and the code they call.
+- Use `dead-code.used-annotations` to keep declarations found by a code
+  generator or reflection. List names without `@` or import prefixes.
+  For example, `RoutePage` matches `@RoutePage()` and `injectable` matches
+  `@di.injectable`. An annotated type keeps all its members. Annotating
+  one member keeps that member and its type.
 - Each `overrides` item needs `files` globs and a `rules` map. For each
   kind, the last matching rule wins over the package setting. The example
   above lowers dead-code errors to warnings in the experimental directory.
