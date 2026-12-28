@@ -90,9 +90,10 @@ enum IgnoreMode {
 ///
 /// Settings come from [config], or from the package's `dallow.yaml` when
 /// [config] is omitted. An explicit [maxCycleSize], [minBlockSize],
-/// [minLines], [maxComplexity], [reportGenerated] or [duplicationIncludesTests]
-/// argument overrides the configured value. Pass [duplicationStats] to
-/// collect token coverage. Throws [ConfigException] when the
+/// [minLines], [maxComplexity], [maxCognitive], [reportGenerated] or
+/// [duplicationIncludesTests] argument overrides the configured value.
+/// Pass [duplicationStats] to collect token coverage.
+/// Throws [ConfigException] when the
 /// configuration file is invalid.
 // dallow-ignore: duplicate-code mirrored by analyzeWorkspace
 Future<List<Finding>> analyze(
@@ -104,6 +105,7 @@ Future<List<Finding>> analyze(
   int? minLines,
   DuplicationStats? duplicationStats,
   int? maxComplexity,
+  int? maxCognitive,
   bool allowUnresolved = false,
   bool? reportGenerated,
   bool? duplicationIncludesTests,
@@ -116,6 +118,7 @@ Future<List<Finding>> analyze(
     minBlockSize: minBlockSize,
     minLines: minLines,
     maxComplexity: maxComplexity,
+    maxCognitive: maxCognitive,
     reportGenerated: reportGenerated,
     duplicationIncludesTests: duplicationIncludesTests,
   );
@@ -162,10 +165,13 @@ class _AnalysisRun {
     // high-complexity affects the gate, not the weight of each function.
     final complexity = _complexity;
     if (complexity != null && !directives.isEmpty) {
+      final retained = directives.apply(complexity.findings);
+      final ignored = complexity.findings.toSet()..removeAll(retained);
       _complexity = ComplexityResult(
         maxComplexity: complexity.maxComplexity,
         functions: complexity.functions,
-        findings: directives.apply(complexity.findings),
+        findings: retained,
+        ignoredLocations: {for (final f in ignored) (f.file!, f.line!)},
       );
     }
     return [
@@ -230,6 +236,7 @@ class _AnalysisRun {
     final result = const ComplexityCheck().run(
       graph,
       maxComplexity: settings.maxComplexity,
+      maxCognitive: settings.maxCognitive,
       include: scope.reports,
     );
     hotspots?.add(root, result.functions);
@@ -330,6 +337,7 @@ Future<List<Finding>> analyzeWorkspace(
   int? minLines,
   DuplicationStats? duplicationStats,
   int? maxComplexity,
+  int? maxCognitive,
   bool allowUnresolved = false,
   bool? reportGenerated,
   bool? duplicationIncludesTests,
@@ -363,6 +371,7 @@ Future<List<Finding>> analyzeWorkspace(
         minBlockSize: minBlockSize,
         minLines: minLines,
         maxComplexity: maxComplexity,
+        maxCognitive: maxCognitive,
         reportGenerated: reportGenerated,
         duplicationIncludesTests: duplicationIncludesTests,
       ),

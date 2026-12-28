@@ -154,14 +154,14 @@ class CodeNode {
   final Set<CodeNode> references = {};
 }
 
-/// A function-like body whose cyclomatic complexity can be measured without
-/// re-parsing source files outside [CodeGraph.build].
+/// Cyclomatic and cognitive complexity measured in one walk of a body.
 class FunctionComplexity {
   const FunctionComplexity({
     required this.symbol,
     required this.relativePath,
     required this.line,
     required this.complexity,
+    this.cognitiveComplexity = 0,
     this.isClosure = false,
   });
 
@@ -169,6 +169,7 @@ class FunctionComplexity {
   final String relativePath;
   final int line;
   final int complexity;
+  final int cognitiveComplexity;
 
   /// Whether this is an anonymous function rather than a declared function,
   /// method or constructor.
@@ -977,20 +978,25 @@ class _ComplexityCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
-    final owner = _enclosingTypeName(node);
-    final name = owner == null
-        ? node.name.lexeme
-        : '$owner.${node.name.lexeme}';
-    _record(name, node.body);
+    _record(_methodName(node), node.body);
     node.body.accept(this);
+  }
+
+  String _methodName(MethodDeclaration node) {
+    final owner = _enclosingTypeName(node);
+    return owner == null ? node.name.lexeme : '$owner.${node.name.lexeme}';
   }
 
   @override
   void visitConstructorDeclaration(ConstructorDeclaration node) {
-    final owner = _enclosingTypeName(node) ?? '<constructor>';
-    final suffix = node.name == null ? '' : '.${node.name!.lexeme}';
-    _record('$owner$suffix', node.body);
+    _record(_constructorName(node) ?? '<constructor>', node.body);
     node.body.accept(this);
+  }
+
+  String? _constructorName(ConstructorDeclaration node) {
+    final owner = _enclosingTypeName(node);
+    if (owner == null) return null;
+    return node.name == null ? owner : '$owner.${node.name!.lexeme}';
   }
 
   @override
@@ -1006,12 +1012,15 @@ class _ComplexityCollector extends RecursiveAstVisitor<void> {
   }
 
   void _record(String symbol, FunctionBody body, {bool isClosure = false}) {
+    final counter = _ComplexityCounter();
+    body.accept(counter);
     _graph._functions.add(
       FunctionComplexity(
         symbol: symbol,
         relativePath: p.relative(_result.path, from: _graph.rootPath),
         line: _result.lineInfo.getLocation(body.parent!.offset).lineNumber,
-        complexity: _ComplexityCounter.count(body),
+        complexity: counter.complexity,
+        cognitiveComplexity: counter.cognitive,
         isClosure: isClosure,
       ),
     );
@@ -1037,18 +1046,8 @@ class _ComplexityCollector extends RecursiveAstVisitor<void> {
     var current = node.parent;
     while (current != null) {
       if (current is FunctionDeclaration) return current.name.lexeme;
-      if (current is MethodDeclaration) {
-        final owner = _enclosingTypeName(current);
-        return owner == null
-            ? current.name.lexeme
-            : '$owner.${current.name.lexeme}';
-      }
-      if (current is ConstructorDeclaration) {
-        final owner = _enclosingTypeName(current);
-        if (owner == null) return null;
-        final suffix = current.name == null ? '' : '.${current.name!.lexeme}';
-        return '$owner$suffix';
-      }
+      if (current is MethodDeclaration) return _methodName(current);
+      if (current is ConstructorDeclaration) return _constructorName(current);
       if (current is VariableDeclaration) return current.name.lexeme;
       current = current.parent;
     }
@@ -1060,11 +1059,15 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   _ComplexityCounter();
 
   int complexity = 1;
+  int cognitive = 0;
+  int _depth = 0;
 
-  static int count(FunctionBody body) {
-    final counter = _ComplexityCounter();
-    body.accept(counter);
-    return counter.complexity;
+  /// A nested decision costs one point plus its enclosing decision depth.
+  void _nested(AstNode node) {
+    cognitive += 1 + _depth;
+    _depth++;
+    node.visitChildren(this);
+    _depth--;
   }
 
   @override
@@ -1076,32 +1079,56 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   @override
   void visitIfStatement(IfStatement node) {
     complexity++;
-    super.visitIfStatement(node);
+    final otherwise = node.elseStatement;
+    // An else-if chain introduces only one level of nesting.
+    final parent = node.parent;
+    final continuation = parent is IfStatement && parent.elseStatement == node;
+    cognitive += continuation ? 1 : 1 + _depth;
+    node.expression.accept(this);
+    node.caseClause?.accept(this);
+    _depth++;
+    node.thenStatement.accept(this);
+    if (otherwise != null && otherwise is! IfStatement) {
+      cognitive++;
+      otherwise.accept(this);
+    }
+    _depth--;
+    if (otherwise is IfStatement) otherwise.accept(this);
   }
+
+  @override
+  void visitIfElement(IfElement node) => _nested(node);
 
   @override
   void visitForStatement(ForStatement node) {
     complexity++;
-    super.visitForStatement(node);
+    _nested(node);
   }
 
   @override
   void visitForElement(ForElement node) {
     complexity++;
-    super.visitForElement(node);
+    _nested(node);
   }
 
   @override
   void visitWhileStatement(WhileStatement node) {
     complexity++;
-    super.visitWhileStatement(node);
+    _nested(node);
   }
 
   @override
   void visitDoStatement(DoStatement node) {
     complexity++;
-    super.visitDoStatement(node);
+    _nested(node);
   }
+
+  // A switch is a single cognitive decision, regardless of arm count.
+  @override
+  void visitSwitchStatement(SwitchStatement node) => _nested(node);
+
+  @override
+  void visitSwitchExpression(SwitchExpression node) => _nested(node);
 
   @override
   void visitSwitchCase(SwitchCase node) {
@@ -1124,23 +1151,43 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   @override
   void visitCatchClause(CatchClause node) {
     complexity++;
-    super.visitCatchClause(node);
+    _nested(node);
   }
 
   @override
   void visitConditionalExpression(ConditionalExpression node) {
     complexity++;
-    super.visitConditionalExpression(node);
+    _nested(node);
   }
 
   @override
   void visitBinaryExpression(BinaryExpression node) {
     final type = node.operator.type;
-    if (type == TokenType.AMPERSAND_AMPERSAND ||
-        type == TokenType.BAR_BAR ||
-        type == TokenType.QUESTION_QUESTION) {
-      complexity++;
+    if (_logical(type)) {
+      _visitSequence(node, null);
+      return;
     }
+    if (type == TokenType.QUESTION_QUESTION) complexity++;
     super.visitBinaryExpression(node);
+  }
+
+  bool _logical(TokenType type) =>
+      type == TokenType.AMPERSAND_AMPERSAND || type == TokenType.BAR_BAR;
+
+  /// Visit a chain in source order. Each operator increases cyclomatic
+  /// complexity, but only a change of operator starts a new cognitive run.
+  TokenType? _visitSequence(Expression node, TokenType? previous) {
+    if (node is ParenthesizedExpression) {
+      return _visitSequence(node.expression, previous);
+    }
+    if (node is! BinaryExpression || !_logical(node.operator.type)) {
+      node.accept(this);
+      return previous;
+    }
+    final left = _visitSequence(node.leftOperand, previous);
+    final type = node.operator.type;
+    complexity++;
+    if (type != left) cognitive++;
+    return _visitSequence(node.rightOperand, type);
   }
 }

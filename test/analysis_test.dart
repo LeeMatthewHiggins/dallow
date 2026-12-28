@@ -761,53 +761,49 @@ void main() {
   });
 
   group('health score weighting', () {
-    FunctionComplexity function({bool isClosure = false}) => FunctionComplexity(
-      symbol: 'f',
-      relativePath: 'lib/f.dart',
-      line: 1,
-      complexity: 1,
-      isClosure: isClosure,
-    );
-
-    Finding overLimit(Severity severity) => Finding(
-      kind: CheckKind.highComplexity,
-      severity: severity,
-      message: 'over',
-    );
+    FunctionComplexity function({int complexity = 1, bool isClosure = false}) =>
+        FunctionComplexity(
+          symbol: 'f',
+          relativePath: 'lib/f.dart',
+          line: 1,
+          complexity: complexity,
+          isClosure: isClosure,
+        );
 
     /// A result over a hundred declared functions, so one weighted finding
     /// costs exactly one point and one function over the limit costs four.
     ComplexityResult hundredFunctions({
-      List<Finding> findings = const [],
+      List<int> aboveLimit = const [],
       int closures = 0,
     }) => ComplexityResult(
       maxComplexity: defaultMaxComplexity,
       functions: [
-        for (var i = 0; i < 100; i++) function(),
+        for (final value in aboveLimit) function(complexity: value),
+        for (var i = aboveLimit.length; i < 100; i++) function(),
         for (var i = 0; i < closures; i++) function(isClosure: true),
       ],
-      findings: findings,
+      findings: const [],
     );
 
     ComplexityResult empty() => hundredFunctions();
 
     test('each percent of functions over the limit costs four points', () {
       final result = hundredFunctions(
-        findings: [overLimit(Severity.warning)],
+        aboveLimit: [11],
       );
 
       expect(result.healthScore(otherFindings: []), 96);
     });
 
     test('a function at twice the limit counts double', () {
-      final result = hundredFunctions(findings: [overLimit(Severity.error)]);
+      final result = hundredFunctions(aboveLimit: [20]);
 
       expect(result.healthScore(otherFindings: []), 92);
     });
 
     test('closures do not dilute the score', () {
       final result = hundredFunctions(
-        findings: [overLimit(Severity.warning)],
+        aboveLimit: [11],
         closures: 900,
       );
 
@@ -817,7 +813,7 @@ void main() {
 
     test('the complexity penalty is capped at 60', () {
       final result = hundredFunctions(
-        findings: [for (var i = 0; i < 50; i++) overLimit(Severity.error)],
+        aboveLimit: List.filled(50, 20),
       );
 
       expect(result.healthScore(otherFindings: []), 40);
@@ -873,7 +869,7 @@ void main() {
             complexity: 90,
           ),
         ],
-        findings: [overLimit(Severity.error)],
+        findings: const [],
       );
       final health = result.healthFinding(
         otherFindings: [

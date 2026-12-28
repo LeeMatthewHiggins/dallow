@@ -45,6 +45,7 @@ duplication:
     - tool/**
 complexity:
   max-complexity: 15
+  max-cognitive: 17
 ''');
 
       expect(config.exclude, ['lib/l10n/**']);
@@ -64,6 +65,7 @@ complexity:
       expect(config.duplicationExclude, ['tool/**']);
       expect(config.duplicationIncludesTests, isTrue);
       expect(config.maxComplexity, 15);
+      expect(config.maxCognitive, 17);
     });
 
     void rejects(String yaml, String fragment) {
@@ -101,6 +103,7 @@ complexity:
 
     test('rejects a threshold below its minimum', () {
       rejects('complexity:\n  max-complexity: 0', 'must be at least 1');
+      rejects('complexity:\n  max-cognitive: 0', 'must be at least 1');
       rejects('duplication:\n  min-lines: 0', 'must be at least 1');
       for (final value in ['-1', '101', '.nan', '3%']) {
         rejects('duplication:\n  threshold: $value', 'percentage');
