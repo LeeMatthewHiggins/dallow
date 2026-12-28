@@ -67,6 +67,53 @@ void main() {
     expect(result.stderr, contains('second (two)'));
   });
 
+  test('a malformed member remains selectable by path', () async {
+    file('broken/pubspec.yaml').writeAsBytesSync([0xff]);
+    file('valid/pubspec.yaml').writeAsStringSync('name: healthy');
+    final result = await run('duplication', ['--workspace', 'broken']);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(result.stderr, contains('Scanning 1 package'));
+  });
+
+  test(
+    'docs-only changes yield an empty report and leave baselines intact',
+    () async {
+      await initRepository();
+      file(
+        'pubspec.yaml',
+      ).writeAsStringSync('name: root\nworkspace: [one, two]');
+      for (final member in ['one', 'two']) {
+        file('$member/pubspec.yaml').writeAsStringSync('name: $member');
+      }
+      await commit('base');
+      file('README.md');
+      await commit('docs');
+
+      const flags = ['--changed-workspaces', 'HEAD~1', '--fail-on', 'info'];
+      final result = await run('analyze', flags);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stderr, contains('No changed packages since HEAD~1.'));
+      final report =
+          jsonDecode(result.stdout as String) as Map<String, Object?>;
+      expect(report['findings'], isEmpty);
+      expect(report['summary'], {
+        'total': 0,
+        'error': 0,
+        'warning': 0,
+        'info': 0,
+      });
+
+      final baseline = file('baseline.json')..writeAsStringSync('keep');
+      final saved = await run('analyze', [
+        ...flags,
+        '--write-baseline',
+        baseline.path,
+      ]);
+      expect(saved.exitCode, 0, reason: '${saved.stderr}');
+      expect(baseline.readAsStringSync(), 'keep');
+    },
+  );
+
   test(
     'selects changed members before analysis and composes with the gate',
     () async {

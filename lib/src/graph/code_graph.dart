@@ -203,6 +203,10 @@ class CodeGraph {
   final List<ResolutionProblem> _resolutionProblems = [];
   final Set<CodeNode> _unownedReferences = {};
 
+  // A conditional target in a sibling has no local node to attach an edge
+  // to. Remember which default declarations were referenced or re-exported.
+  Map<Element, bool>? _conditionalUses;
+
   /// Symbols referenced from code that no node owns — chiefly the members of
   /// an unnamed extension, which cannot be named and so cannot be traced to a
   /// caller. Such code is usable anywhere in its library, so everything it
@@ -284,6 +288,9 @@ class CodeGraph {
       }
     }
 
+    if (onExternalReference != null && resolvedUnits.any(_hasAlternates)) {
+      graph._conditionalUses = {};
+    }
     for (final unit in resolvedUnits) {
       graph
         .._registerReferences(unit)
@@ -299,7 +306,21 @@ class CodeGraph {
       );
     }
 
+    graph._conditionalUses = null;
     return graph;
+  }
+
+  static bool _hasAlternates(ResolvedUnitResult unit) => unit.unit.directives
+      .whereType<NamespaceDirective>()
+      .any((d) => d.configurations.isNotEmpty);
+
+  void _rememberUse(Element element, {bool exported = false}) {
+    final uses = _conditionalUses;
+    if (uses == null) return;
+    final declaration = element.baseElement;
+    uses[declaration] = exported || (uses[declaration] ?? false);
+    final owner = declaration.enclosingElement;
+    if (owner is InstanceElement) uses[owner] ??= false;
   }
 
   /// Records every import or export in [result] of this package's own code
@@ -432,13 +453,27 @@ class CodeGraph {
   ) {
     final defaults = defaultLibrary.exportNamespace.definedNames2;
     for (final entry in alternate.exportNamespace.definedNames2.entries) {
-      final defaultElement = defaults[entry.key];
-      final alternateNode = ownerOf(entry.value);
-      final defaultNode = ownerOf(defaultElement);
-      if (alternateNode == null || defaultNode == null) continue;
-      defaultNode.references.add(alternateNode);
-      _linkAlternateMembers(defaultElement, entry.value);
+      _linkAlternate(defaults[entry.key], entry.value, member: false);
     }
+  }
+
+  void _linkAlternate(Element? source, Element target, {required bool member}) {
+    if (source == null) return;
+    final lookup = member ? memberNodeOf : ownerOf;
+    final from = lookup(source);
+    final to = lookup(target);
+    if (from != null && to != null) {
+      from.references.add(to);
+    } else {
+      final exported = _conditionalUses?[source.baseElement];
+      if (exported == null) return;
+      if (to == null) {
+        _onExternalReference?.call(target, exported: exported);
+      } else {
+        (exported ? _exportedApi : _unownedReferences).add(to);
+      }
+    }
+    if (!member) _linkAlternateMembers(source, target);
   }
 
   /// Links each member of an alternate type to the same-named member of the
@@ -455,10 +490,7 @@ class CodeGraph {
       ...alternateType.setters,
     ];
     for (final member in members) {
-      final defaultNode = memberNodeOf(_counterpartIn(defaultType, member));
-      final alternateNode = memberNodeOf(member);
-      if (defaultNode == null || alternateNode == null) continue;
-      defaultNode.references.add(alternateNode);
+      _linkAlternate(_counterpartIn(defaultType, member), member, member: true);
     }
   }
 
@@ -503,6 +535,7 @@ class CodeGraph {
     if (!isUnderLib || isUnderLibSrc) return;
 
     for (final element in library.exportNamespace.definedNames2.values) {
+      _rememberUse(element, exported: true);
       final node = ownerOf(element);
       if (node != null) {
         _exportedApi.add(node);
@@ -923,6 +956,7 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
 
   void _record(Element? referenced) {
     if (referenced == null) return;
+    _graph._rememberUse(referenced);
     final memberTarget = _graph.memberNodeOf(referenced);
     final topLevelTarget = _graph.ownerOf(referenced);
     if (memberTarget == null && topLevelTarget == null) {
