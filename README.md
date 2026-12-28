@@ -261,6 +261,9 @@ dallow looks for `melos.yaml` package globs first, then a pub workspace's
 `workspace:` list, then nested `pubspec.yaml` files. Melos patterns support
 `*`, `**`, `?` and `{a,b}`. Unsupported patterns cause exit `64`.
 
+Inline suppressions and unused comments are matched within each member.
+Identical filenames in sibling packages cannot suppress one another.
+
 Each package gets its own report entries and score. It uses its own
 `dallow.yaml` if present, falling back to the workspace file. The root
 sets `fail-on` for the combined run. Use `--config` to apply one file to

@@ -1,0 +1,4 @@
+name: ignored_workspace
+environment:
+  sdk: ^3.6.0
+workspace: [one, two]
