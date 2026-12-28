@@ -394,8 +394,17 @@ boundaries:
 
 dallow checks direct imports and exports, including conditional targets.
 It flags a forbidden dependency on the directive's line and reports each
-unmatched file once. Use `exclude` for files outside the policy, such as
-`test/**`. External packages and SDK imports are outside these rules.
+unmatched file once. Generated and excluded files still count as import
+targets, even when findings inside them are hidden. External packages and
+SDK imports are outside these rules.
+
+To skip only the boundary check in tests and tools, use an override.
+
+```yaml
+overrides:
+  - files: [test/**, bin/**, tool/**]
+    rules: {boundary-violation: off}
+```
 
 ### Generated code
 

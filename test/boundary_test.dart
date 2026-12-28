@@ -17,14 +17,32 @@ void main() {
         ('lib/data/store.dart', 1),
         ('lib/data/store.dart', 3),
         ('lib/domain/model.dart', 4),
+        ('lib/domain/model.dart', 5),
         ('lib/unassigned.dart', null),
       ],
     );
     expect(violations.first.message, contains('lib/presentation/view.dart'));
+    expect(violations.elementAt(3).message, contains('lib/data/api.g.dart'));
     expect(
       violations.last.message,
       contains('does not match any boundary zone'),
     );
+  });
+
+  test('excluded sources still participate as import targets', () async {
+    final results = await analyze(
+      layered,
+      checks: onlyBoundaries,
+      config: const DallowConfig(
+        boundaries: BoundaryConfig.layered,
+        exclude: ['lib/data/**', 'lib/presentation/**', 'lib/unassigned.dart'],
+      ),
+    );
+    expect(results.map((f) => (f.file, f.line)), [
+      ('lib/domain/model.dart', 4),
+      ('lib/domain/model.dart', 5),
+    ]);
+    expect(results.last.message, contains('lib/data/api.g.dart'));
   });
 
   test(
