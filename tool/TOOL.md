@@ -60,8 +60,9 @@ dallow and analyzer versions in the binary.
 
 Both workspace selectors imply `--recursive` and compose with `--changed-since`
 and `--baseline`. No matches means exit `64` with the available packages.
-With `-r`, the dead-code check includes resolved references from sibling
-packages, including their tests. Run `pub get` in the workspace first.
+With `-r`, the dead-code check follows references from selected siblings,
+including their tests. Run `pub get` first and check the full workspace
+before deleting a symbol.
 
 A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Use `entry` globs for files

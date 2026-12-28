@@ -119,8 +119,8 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 
 Verify findings before deleting code.
 
-1. Use `-r` to include callers in sibling packages. Verify references in
-   any code outside the analysed workspace.
+1. Use `-r` without package filters to include all sibling callers.
+   Verify references in code outside the analysed workspace.
 2. Preserve symbols used by reflection, code generation or native code.
    Use `@pragma('vm:entry-point')` for VM entrypoints. For annotations
    recognised by a framework, configure `dead-code.used-annotations`.

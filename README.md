@@ -362,8 +362,9 @@ Each package gets its own report entries and score. It uses its own
 sets `fail-on` for the combined run. Use `--config` to apply one file to
 every member.
 
-In a recursive run, dallow follows references between workspace members,
-including calls from a sibling's tests and imports of `package:other/src/…`.
+In a recursive run, dallow follows references between selected workspace
+members, including calls from a sibling's tests, conditional imports and
+inherited members of re-exported classes.
 Run `pub get` first so those imports resolve to the local packages.
 A single-package run sees only that package's callers.
 
@@ -380,6 +381,8 @@ dallow analyze . --changed-workspaces origin/main --fail-on warning
 
 Both options imply `--recursive` and work together. If no package matches,
 dallow lists the available names and paths and exits `64`.
+Run `dallow dead-code -r` without filters before deleting a symbol, since an
+unselected package may use it.
 
 `--changed-workspaces` selects whole packages before analysis using
 `<ref>...HEAD`. A changed or deleted file counts for the closest enclosing
