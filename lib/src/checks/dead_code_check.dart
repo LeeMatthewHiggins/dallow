@@ -73,11 +73,16 @@ class DeadCodeCheck {
       if (_isDeadTopLevel(node, reachable)) {
         (dead[node.relativePath] ??= []).add(node);
       } else {
-        live.add(node.relativePath);
+        live.add(node.absolutePath);
+        // A reachable part needs the defining file that declares it.
+        final definingFile =
+            node.element.library?.firstFragment.source.fullName;
+        if (definingFile != null) live.add(definingFile);
       }
     }
     for (final MapEntry(key: path, value: nodes) in dead.entries) {
-      if (live.contains(path) || _hasImplicitUses(nodes.first)) {
+      if (live.contains(nodes.first.absolutePath) ||
+          _hasImplicitUses(nodes.first)) {
         yield* nodes.map(_topLevelFinding);
       } else {
         yield Finding(
