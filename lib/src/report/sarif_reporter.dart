@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:dallow/src/finding.dart';
-import 'package:path/path.dart' as p;
+import 'package:dallow/src/report/report_path.dart';
 
 /// Renders findings as a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log
 /// — the Static Analysis Results Interchange Format consumed by code-scanning
@@ -57,7 +57,7 @@ class SarifReporter {
     'id': kind.id,
     'name': kind.name,
     'shortDescription': {'text': _ruleDescriptions[kind]!},
-    'defaultConfiguration': {'level': _sarifLevel(_ruleSeverities[kind]!)},
+    'defaultConfiguration': {'level': _sarifLevel(_ruleSeverity(kind))},
   };
 
   Map<String, Object?> _result(Finding finding) => {
@@ -73,13 +73,10 @@ class SarifReporter {
 
   Map<String, Object?> _location(Finding finding) => {
     'physicalLocation': {
-      'artifactLocation': {'uri': _uri(finding.file!)},
+      'artifactLocation': {'uri': reportPath(finding)},
       'region': {'startLine': finding.line},
     },
   };
-
-  /// SARIF artifact URIs are relative POSIX paths regardless of host OS.
-  String _uri(String file) => p.posix.joinAll(p.split(file));
 }
 
 /// Maps a dallow [Severity] to a SARIF result/configuration `level`. SARIF has
@@ -98,23 +95,10 @@ String _sarifLevel(Severity severity) {
 /// The `defaultConfiguration.level` advertised for each rule, taken from the
 /// severity its check emits. Findings still carry their own level; this only
 /// seeds a consumer that has no per-result level.
-const _ruleSeverities = <CheckKind, Severity>{
-  CheckKind.deadCode: Severity.warning,
-  CheckKind.unparseablePubspec: Severity.error,
-  CheckKind.unusedFile: Severity.warning,
-  CheckKind.unusedDependency: Severity.warning,
-  CheckKind.unusedDevDependency: Severity.warning,
-  CheckKind.testOnlyDependency: Severity.warning,
-  CheckKind.missingDependency: Severity.error,
-  CheckKind.misplacedDependency: Severity.warning,
-  CheckKind.circularImport: Severity.warning,
-  CheckKind.duplicateCode: Severity.warning,
-  // A function over the complexity threshold is a warning (an error once it
-  // reaches twice the threshold); the catalogue advertises the lower default.
-  CheckKind.highComplexity: Severity.warning,
-  CheckKind.projectHealth: Severity.info,
-  CheckKind.unusedIgnore: Severity.info,
-  CheckKind.unresolvedSource: Severity.warning,
+Severity _ruleSeverity(CheckKind kind) => switch (kind) {
+  CheckKind.unparseablePubspec || CheckKind.missingDependency => Severity.error,
+  CheckKind.projectHealth || CheckKind.unusedIgnore => Severity.info,
+  _ => Severity.warning,
 };
 
 /// A one-line `shortDescription` for each rule in the driver catalogue.
