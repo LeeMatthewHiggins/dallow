@@ -393,9 +393,9 @@ candidates for removal. A field that is only written can still be unused.
 
 If a file has no reachable declarations, dallow reports one `unused-file`
 warning at the first declaration. A file with any live declaration keeps
-individual `dead-code` findings. Files with exports, unnamed extensions or
-a live `part` also keep individual findings because callers may need the
-library itself.
+individual `dead-code` findings. Callers may still need a library with
+exports, unnamed extensions or a live `part`. Those libraries keep
+individual findings, as do libraries with parts the analyzer skipped.
 Configure `unused-file` and `dead-code` separately under `rules`.
 
 The check accounts for exports, inherited public members, overrides,
