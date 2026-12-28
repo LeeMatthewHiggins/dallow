@@ -8,7 +8,7 @@ Future<void> main(List<String> args) async {
   final runner =
       CommandRunner<int>(
           'dallow',
-          'Codebase intelligence for Dart and Flutter.',
+          'Check Dart and Flutter packages and measure project health.',
         )
         ..addCommand(_AnalyzeCommand())
         ..addCommand(_DeadCodeCommand())
@@ -78,112 +78,96 @@ abstract class _CheckCommand extends Command<int> {
         abbr: 'f',
         allowed: ['console', 'json', 'markdown', 'sarif'],
         defaultsTo: 'console',
-        help:
-            'Output format. `sarif` emits a SARIF 2.1.0 log for '
-            'code-scanning platforms.',
+        help: 'Choose a report format. Use SARIF 2.1.0 for code scanning.',
       )
       ..addOption(
         'fail-on',
         allowed: ['error', 'warning', 'info', 'never'],
         help:
-            'Lowest severity that causes a non-zero exit code. Defaults to '
-            'the fail-on value in ${DallowConfig.fileName}, else error.',
+            'Exit 1 at or above this severity. Defaults to the configured '
+            'threshold or error.',
       )
       ..addOption(
         'config',
         abbr: 'c',
-        help:
-            'Read settings from this file instead of the '
-            '${DallowConfig.fileName} at the package root. In a recursive '
-            'run it applies to every package.',
+        valueHelp: 'file',
+        help: 'Override ${DallowConfig.fileName} for every package.',
       )
       ..addFlag(
         'include-generated',
         negatable: false,
-        help:
-            'Report findings located in generated code (*.g.dart, '
-            '*.freezed.dart, files with a generated-code header, ...). They '
-            'are left out by default.',
+        help: 'Include generated code in findings and scores.',
       )
       ..addOption(
         'max-cycle-size',
-        help:
-            'Skip dependency cycles with more than this many files. Useful '
-            'to ignore a known barrel mega-cycle while still catching small '
-            'new cycles.',
+        valueHelp: 'files',
+        help: 'Skip import cycles larger than this number of files.',
       )
       ..addOption(
         'changed-since',
+        valueHelp: 'ref',
         help:
-            'Only report findings in files changed since this git ref '
-            '(merge-base of <ref>...HEAD), e.g. origin/main or a SHA. '
-            'Whole-package findings (no file / pubspec-level) are always '
-            'kept. Requires the package to be inside a git work tree.',
+            'Keep files changed in <ref>...HEAD, plus package-wide and '
+            'pubspec.yaml findings.',
       )
       ..addOption(
         'baseline',
-        help:
-            'Suppress findings recorded in this JSON baseline file, so the '
-            'gate fails only on findings introduced after it was written.',
+        valueHelp: 'file',
+        help: 'Hide findings recorded in this JSON baseline.',
       )
       ..addOption(
         'write-baseline',
-        help:
-            'Write the current findings to this file as a baseline and exit '
-            '0, instead of gating. Run once to adopt the gate on an existing '
-            'codebase.',
+        valueHelp: 'file',
+        help: 'Save all current findings as a JSON baseline and exit 0.',
       )
       ..addFlag(
         'include-tests',
         negatable: false,
-        help:
-            'Scan test code (test/, integration_test/, test_driver/) for '
-            'duplication. Tests are left out of duplicate detection by '
-            'default; every other check always covers them.',
+        help: 'Include test directories in duplicate detection.',
       )
       ..addOption(
         'min-block-size',
+        valueHelp: 'tokens',
         help:
-            'Minimum duplicate token block size. Defaults to the '
-            'configured value, else $defaultDuplicateBlockSize.',
+            'Minimum repeated block size in tokens '
+            '(default $defaultDuplicateBlockSize).',
       )
       ..addOption(
         'max-complexity',
+        valueHelp: 'limit',
         help:
-            'Maximum cyclomatic complexity before a function is reported. '
-            'Defaults to the configured value, else $defaultMaxComplexity.',
+            'Report functions above this cyclomatic complexity '
+            '(default $defaultMaxComplexity).',
       )
       ..addFlag(
         'report-unused-ignores',
         negatable: false,
-        help:
-            'Emit an info-level unused-ignore finding for every '
-            "'dallow-ignore' comment that suppressed nothing (a stale "
-            'directive). Off by default to keep output quiet.',
+        help: 'Report dallow-ignore comments that suppressed nothing.',
       )
       ..addFlag(
         'allow-unresolved',
         negatable: false,
         help:
-            'Analyse even when some files or imports could not be resolved '
-            '(normally a missing `pub get`). The gaps are reported as '
-            'unresolved-source warnings instead of aborting; dead-code and '
-            'circular-import results may be wrong in their vicinity.',
+            'Continue with warnings for unresolved source. Dead code and '
+            'cycle results may be unreliable.',
       )
       ..addFlag(
         'recursive',
         abbr: 'r',
         negatable: false,
         help:
-            'Scan every member package of a monorepo (melos / pub workspace '
-            '/ nested pubspecs) in one run, aggregating the results. Findings '
-            'are attributed to their package. melos package globs support '
-            '*, **, ?, and {a,b} brace alternation; any other syntax is '
-            'rejected rather than silently matching nothing.',
+            'Check each package in a melos workspace, pub workspace or '
+            'nested package tree.',
       );
   }
 
   Set<Check> get checks;
+
+  @override
+  String get invocation => 'dallow $name [path] [options]';
+
+  /// Only a full analysis produces a score suitable for a project badge.
+  File? get badge => null;
 
   @override
   Future<int> run() async {
@@ -211,6 +195,7 @@ abstract class _CheckCommand extends Command<int> {
 
   Future<int> _run() async {
     final root = _root();
+    final badgeFile = badge;
     final explicitConfig = _explicitConfig();
     final rootConfig = explicitConfig ?? DallowConfig.forPackage(root);
     final overrides = _overrides();
@@ -236,9 +221,36 @@ abstract class _CheckCommand extends Command<int> {
     if (writeBaseline != null) return _writeBaseline(writeBaseline, findings);
 
     final gated = await _applyGate(findings, root);
+    // Validate gate inputs before writing, but keep the whole-package score
+    // even when a baseline hides the project-health finding.
+    if (badgeFile != null) _writeBadge(badgeFile, findings);
     final format = ReportFormat.values.byName(argResults!['format'] as String);
     stdout.writeln(Reporter(format).render(gated));
     return exitCodeFor(gated, failOn: _failOn(rootConfig));
+  }
+
+  void _writeBadge(File file, List<Finding> findings) {
+    final health = findings.map((f) => f.health).nonNulls.singleOrNull;
+    if (health == null) {
+      throw _UsageError(
+        'Enable the project-health rule in your configuration to use --badge.',
+      );
+    }
+    try {
+      final parent = file.parent..createSync(recursive: true);
+      // Replace the previous badge only after the new SVG is complete.
+      final temp = parent.createTempSync('.dallow-');
+      try {
+        File(p.join(temp.path, 'badge.svg'))
+          ..writeAsStringSync(renderHealthBadge(health))
+          ..renameSync(file.path);
+      } finally {
+        temp.deleteSync(recursive: true);
+      }
+    } on FileSystemException catch (e) {
+      final reason = e.osError?.message ?? e.message;
+      throw _UsageError('Cannot write --badge to ${file.path}: $reason');
+    }
   }
 
   /// The package or workspace directory named on the command line.
@@ -391,11 +403,40 @@ abstract class _CheckCommand extends Command<int> {
 }
 
 class _AnalyzeCommand extends _CheckCommand {
+  _AnalyzeCommand() {
+    argParser.addOption(
+      'badge',
+      valueHelp: 'file.svg',
+      help:
+          'Write the full package health score and grade as an SVG badge. '
+          'Use with a single package, without --write-baseline.',
+    );
+  }
+
+  @override
+  File? get badge {
+    final path = argResults!['badge'] as String?;
+    if (path == null) return null;
+    if (argResults!['recursive'] as bool) {
+      throw _UsageError(
+        '--badge needs one package. Pass its path without --recursive.',
+      );
+    }
+    if (argResults!['write-baseline'] != null) {
+      throw _UsageError('Run --badge and --write-baseline separately.');
+    }
+    if (p.extension(path).toLowerCase() != '.svg') {
+      throw _UsageError('--badge requires a file ending in .svg.');
+    }
+    return File(path);
+  }
+
   @override
   String get name => 'analyze';
 
   @override
-  String get description => 'Run every check (the default).';
+  String get description =>
+      'Run every check and optionally write a score badge.';
 
   @override
   Set<Check> get checks => Check.values.toSet();

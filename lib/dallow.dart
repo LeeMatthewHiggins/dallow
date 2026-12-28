@@ -24,6 +24,7 @@ export 'src/gate/finding_filter.dart';
 export 'src/gate/fingerprint.dart';
 export 'src/gate/suppression.dart';
 export 'src/graph/code_graph.dart';
+export 'src/report/health_badge.dart';
 export 'src/report/reporter.dart';
 export 'src/report/sarif_reporter.dart';
 export 'src/version.dart';

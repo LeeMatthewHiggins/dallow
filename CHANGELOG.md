@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 - 2026-12-28
+
+- `dallow analyze . --badge dallow.svg` writes a shareable SVG with the
+  package's health score and grade. The badge uses the full package score
+  even when a baseline, inline comment or Git diff filters the report.
+- JSON `project-health` findings include a numeric `score` and a string
+  `grade`. The scoring formula is unchanged.
+- Dart callers can read `Finding.health` and pass its `ProjectHealth` value
+  to `renderHealthBadge` to generate an SVG without running the CLI.
+- The package now declares Dart 3.11 as its minimum SDK, matching the
+  existing `analyzer` dependency.
+- Updated the installation guide, examples and agent instructions. Added
+  a CI check that verifies the README badge against the current score.
+
 ## 0.4.0 - 2026-11-24
 
 ### Breaking

@@ -19,5 +19,8 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
       - run: dart test
-      - run: dart run bin/dallow.dart analyze . --fail-on warning
+      - name: Check Dallow and verify the README badge
+        run: |
+          dart run bin/dallow.dart analyze . --fail-on warning --badge "$RUNNER_TEMP/dallow.svg"
+          diff -u doc/dallow.svg "$RUNNER_TEMP/dallow.svg"
       - run: dart pub publish --dry-run

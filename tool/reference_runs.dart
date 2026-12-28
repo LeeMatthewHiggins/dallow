@@ -119,10 +119,12 @@ int _dartLinesUnder(Directory directory) {
 }
 
 void _write(List<ProjectRun> runs, String output) {
+  Directory(output).createSync(recursive: true);
   final report = RunReport(
     dallowVersion: dallowVersion,
     environment:
-        '${Platform.operatingSystem} with Dart '
+        '${Platform.isMacOS ? 'macOS' : Platform.operatingSystem} '
+        'with Dart '
         '${Platform.version.split(' ').first}',
   );
   File(

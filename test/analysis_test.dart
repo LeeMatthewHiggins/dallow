@@ -824,12 +824,12 @@ void main() {
     });
 
     test('grades run from A at 90 down to F below 60', () {
-      expect(ComplexityResult.gradeFor(100), 'A');
-      expect(ComplexityResult.gradeFor(90), 'A');
-      expect(ComplexityResult.gradeFor(89), 'B');
-      expect(ComplexityResult.gradeFor(70), 'C');
-      expect(ComplexityResult.gradeFor(60), 'D');
-      expect(ComplexityResult.gradeFor(59), 'F');
+      expect(ProjectHealth(100).grade, 'A');
+      expect(ProjectHealth(90).grade, 'A');
+      expect(ProjectHealth(89).grade, 'B');
+      expect(ProjectHealth(70).grade, 'C');
+      expect(ProjectHealth(60).grade, 'D');
+      expect(ProjectHealth(59).grade, 'F');
     });
 
     test('a large duplicate block costs more than a small one', () {

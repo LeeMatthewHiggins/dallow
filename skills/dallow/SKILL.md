@@ -1,27 +1,25 @@
 ---
 name: dallow
-description: Find dead code, dependency drift, circular imports, duplicated code and complexity hot spots in a Dart or Flutter package with the dallow CLI. Use when the user asks to find unused or dead code, clean up or audit a Dart codebase, check pubspec dependencies, find import cycles or duplication, measure complexity or code health, or gate a pull request on code quality.
+description: Use the dallow CLI to audit a Dart or Flutter package for dead code, dependency drift, circular imports, duplication and complexity. Use it to measure code health, generate a score badge or gate a pull request.
 allowed-tools: Read, Edit, Glob, Grep, Bash(dallow *), Bash(dart *), Bash(flutter *)
 argument-hint: [path-or-check]
 ---
 
-# dallow — codebase intelligence for Dart and Flutter
+# dallow for Dart and Flutter
 
-dallow is a command-line tool built on the Dart analyzer's resolved element
-model. It reports what `dart analyze` does not: code no entrypoint can reach,
-`pubspec.yaml` drift, import cycles, duplicated blocks and over-complex
-functions, with a 0–100 health score.
-
-Package: `dallow` on pub.dev. Source: <https://github.com/LeeMatthewHiggins/dallow>.
+[dallow](https://pub.dev/packages/dallow) checks Dart and Flutter packages
+and reports a health score from 0 to 100. See the
+[project README](https://github.com/LeeMatthewHiggins/dallow) for how the
+checks and scoring work.
 
 ## Before running
 
-1. Install once: `dart pub global activate dallow`. Check with
-   `dallow --version`.
-2. Resolve the target package: `dart pub get` (or `flutter pub get`).
-   Without it dallow exits `78` instead of reporting from a broken graph.
-3. If the package uses code generation and the generated files are not
-   committed, run `dart run build_runner build` first.
+1. Install with Dart 3.11 or later using `dart pub global activate dallow`.
+   Check the installed version with `dallow --version`.
+2. Run `dart pub get` or `flutter pub get` in the target package. Unresolved
+   imports can cause exit `78`.
+3. Generate any missing source files using the project's build command,
+   such as `dart run build_runner build`.
 
 ## Commands
 
@@ -31,24 +29,26 @@ dallow dead-code [path]    # unreachable symbols and members
 dallow deps [path]         # pubspec.yaml against actual imports
 dallow circular [path]     # import cycles
 dallow duplication [path]  # duplicated token blocks
-dallow complexity [path]   # cyclomatic complexity and the health score
+dallow complexity [path]   # cyclomatic complexity and a complexity-only score
 ```
 
-Always pass `--format json` when you will read the output yourself. Progress
-messages go to stderr, so stdout is pure JSON.
+Use `--format json` for machine-readable reports. Progress goes to stderr.
+Use `--fail-on never` to collect findings without failing on their severity.
 
 ```sh
 dallow analyze . --format json --fail-on never
 ```
 
-In a monorepo (melos, a pub workspace, or nested packages) add `-r`. Without
-it only the root package is analysed.
+For a monorepo (melos, a pub workspace or nested packages), add `-r` to
+analyse each member separately.
 
 ## Output
 
+This sample shows one warning from `dallow dead-code . --format json`.
+
 ```json
 {
-  "summary": {"total": 2, "error": 0, "warning": 2, "info": 0},
+  "summary": {"total": 1, "error": 0, "warning": 1, "info": 0},
   "findings": [
     {
       "kind": "dead-code",
@@ -62,46 +62,74 @@ it only the root package is analysed.
 }
 ```
 
-`file` is relative to the package root. `line` and `symbol` are absent for
-whole-package findings. A `-r` run adds `package`, the member package's path.
+`file` is relative to the package root. `file`, `line` and `symbol` are
+optional. A `-r` run adds `package`, the member's path in the workspace.
+Read the numeric `score` and string `grade` directly from each
+`project-health` finding.
+
+## Score badge
+
+Use `analyze` to create or refresh a [score badge](https://github.com/LeeMatthewHiggins/dallow#score-badge)
+for one package.
+
+```sh
+dallow analyze . --badge dallow.svg --fail-on never
+```
+
+The SVG shows the full package score and grade before inline suppressions,
+`--changed-since` or `--baseline`. Relative paths start in the working
+directory. dallow creates missing parent directories and still prints the
+usual report. To display the badge, commit the SVG alongside the README
+and embed it with this Markdown.
+
+```md
+[![Dallow score](dallow.svg)](https://pub.dev/packages/dallow)
+```
+
+Use a separate command per package and a path ending in `.svg`. The badge
+command exits `64` if you pass `--recursive` or `--write-baseline`, disable
+`project-health` in `rules`, or give an invalid or unwritable path.
 
 ## Finding kinds and what to do
 
 | Kind | Meaning | Action |
 | --- | --- | --- |
-| `dead-code` | A private or `lib/src` symbol no entrypoint reaches | Search for the symbol first, then delete it |
-| `unused-dependency` | Declared in `pubspec.yaml`, never imported | Remove the entry |
+| `dead-code` | A symbol no entrypoint reaches | Verify usage before removal |
+| `unused-dependency` | Declared in `pubspec.yaml` with no detected import | Check for tools, assets and conditional imports before removal |
 | `missing-dependency` | Imported, not declared | Add it to `pubspec.yaml` |
 | `misplaced-dependency` | A dev-dependency imported from `lib/` | Move it to `dependencies` |
-| `circular-import` | Files that import each other | Usually a barrel file; break it only if asked |
+| `circular-import` | A cycle of imports or exports | Check for barrel files before changing the imports |
 | `duplicate-code` | A token block repeated elsewhere | Extract the shared code if it is real logic |
-| `high-complexity` | A function over the complexity limit | Split it; errors are at twice the limit |
-| `project-health` | The package's score and grade | Report it; nothing to fix directly |
+| `high-complexity` | A function over the complexity limit | Simplify the branches or split the function |
+| `project-health` | The package's score and grade | Report both |
 | `unresolved-source` | A file or import could not be resolved | Run `pub get`, then run dallow again |
 | `unused-ignore` | A `dallow-ignore` comment that suppressed nothing | Delete the comment |
 
 ## Acting on dead code
 
-dallow prefers a miss to a false alarm, but check before deleting:
+Verify findings before deleting code.
 
-1. Search the whole repository for the symbol name, not just the package.
-   dallow analyses one package at a time, so a `lib/src` symbol used only by
-   a sibling package is reported.
-2. Leave symbols used by reflection, a code generator whose output is not on
-   disk, or native code. Annotate them with `@pragma('vm:entry-point')` or
-   suppress them.
+1. Search the whole repository for the symbol. dallow can miss references
+   from sibling packages.
+2. Preserve symbols used by reflection, code generation or native code.
+   Use `@pragma('vm:entry-point')` for VM entrypoints. Document other
+   exceptions with an inline suppression.
 3. Delete in small batches, then run `dart analyze` and the tests.
-4. Run dallow again: removing one symbol often exposes the code only it used.
+4. Run dallow again to find code used only by the removed symbols.
 
 A field that is assigned but never read is reported as dead.
 
 ## Gating a pull request
 
+To check files changed on the branch, make sure the base ref and its
+history are available. This includes existing findings in those files,
+plus package-wide and `pubspec.yaml` findings.
+
 ```sh
 dallow analyze . --changed-since origin/main --fail-on warning
 ```
 
-On a codebase with existing findings, record them once and gate on new ones:
+To accept a known backlog, record a baseline once and use it in CI.
 
 ```sh
 dallow analyze . --write-baseline .dallow-baseline.json
@@ -113,10 +141,11 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 | Flag | Purpose |
 | --- | --- |
 | `--format` | `console`, `json`, `markdown` or `sarif` |
-| `--fail-on` | Lowest severity that exits `1`: `error` (default), `warning`, `info`, `never` |
+| `--badge` | Write a score badge to `<file.svg>` (`analyze` only) |
+| `--fail-on` | Exit `1` at or above `error` (default), `warning` or `info`. Use `never` to collect findings only |
 | `--recursive` | Analyse every package in a monorepo (`-r`) |
 | `--config` | Use this file instead of the package's `dallow.yaml` |
-| `--changed-since` | Report only findings in files changed since a git ref |
+| `--changed-since` | Filter source files using the merge base of a Git ref and HEAD |
 | `--baseline` | Ignore the findings recorded in a baseline file |
 | `--write-baseline` | Record current findings as a baseline and exit `0` |
 | `--max-complexity` | Complexity limit (default 10) |
@@ -153,15 +182,15 @@ default.
 
 ## Suppressing one finding
 
-Put the comment on the finding's line or the line above, with a reason:
+Put the comment on the finding's line or the line above. Include a reason.
 
 ```dart
 // dallow-ignore: dead-code called from native code
 void _onNativeEvent() {}
 ```
 
-`// dallow-ignore` alone suppresses every kind on that line. Use it for a
-reviewed exception, not to make a gate pass.
+`// dallow-ignore` alone suppresses every kind on its line and the next.
+Use it only for a reviewed exception.
 
 ## Exit codes
 
@@ -169,9 +198,9 @@ reviewed exception, not to make a gate pass.
 | --- | --- |
 | `0` | Nothing at or above `--fail-on` |
 | `1` | Findings at or above `--fail-on` |
-| `64` | Usage error: bad flag, missing directory, invalid `dallow.yaml`, unknown git ref |
+| `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
 | `69` | No Dart SDK found |
-| `78` | Source could not be resolved; run `pub get` |
+| `78` | Unresolved source. Run `pub get` and check the reported paths |
 
 ## Reporting to the user
 

@@ -55,14 +55,12 @@ fi
 
 echo "==> assembling zip"
 cp "$repo_root/LICENSE" "$repo_root/README.md" "$stage/"
+mkdir -p "$stage/doc"
+cp "$repo_root/doc/dallow.svg" "$stage/doc/"
 
-# Manifest body (everything after the closing frontmatter ---) is reused; the
-# platforms: map is regenerated from the binaries that actually built.
+# Keep the manifest metadata and prose. Replace only the platform list.
 {
-  echo "---"
-  echo "name: dallow"
-  echo "description: Codebase intelligence for Dart/Flutter — finds dead code, dependency drift, circular imports, duplicated code, and complexity hot spots. Reads stdout as JSON, SARIF, markdown or text."
-  echo "platforms:"
+  sed '/^platforms:$/q' "$repo_root/tool/TOOL.md"
   for bin in "${binaries[@]}"; do
     name="$(basename "$bin")"
     key="${name#dallow-}"

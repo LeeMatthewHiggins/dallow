@@ -57,6 +57,7 @@ void main() {
           Platform.resolvedExecutable,
           ['run', 'bin/dallow.dart', 'analyze', '--help'],
         );
+        expect(help.exitCode, 0, reason: '${help.stderr}');
         final flags =
             longFlag
                 .allMatches('${help.stdout}')
@@ -67,6 +68,12 @@ void main() {
         expect(flags, isNotEmpty);
         for (final flag in flags) {
           expect(skill, contains('`--$flag`'), reason: '--$flag');
+        }
+        for (final path in ['README.md', 'tool/TOOL.md']) {
+          final doc = File(path).readAsStringSync();
+          for (final flag in flags) {
+            expect(doc, contains('--$flag'), reason: '$path lacks --$flag');
+          }
         }
       },
       timeout: const Timeout(Duration(minutes: 2)),

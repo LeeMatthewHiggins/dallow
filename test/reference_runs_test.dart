@@ -49,6 +49,14 @@ void main() {
 
   const report = RunReport(dallowVersion: '9.9.9', environment: 'test');
 
+  Finding healthFinding(int score, {String? package}) => Finding(
+    kind: CheckKind.projectHealth,
+    severity: Severity.info,
+    message: 'Package health',
+    package: package,
+    health: ProjectHealth(score),
+  );
+
   group('ReferenceProject.parse', () {
     test('applies the defaults to a minimal entry', () {
       final project = ReferenceProject.parse('''
@@ -134,18 +142,10 @@ projects:
       },
     );
 
-    test('reads health scores from the finding messages, lowest first', () {
+    test('reads structured health scores, lowest first', () {
       final run = runOf([
-        finding(
-          CheckKind.projectHealth,
-          'Project health score: 90/100 (grade A; 5 function(s) analysed).',
-          package: 'a',
-        ),
-        finding(
-          CheckKind.projectHealth,
-          'Project health score: 62/100 (grade D; 9 function(s) analysed).',
-          package: 'b',
-        ),
+        healthFinding(90, package: 'a'),
+        healthFinding(62, package: 'b'),
       ]);
 
       expect(run.healthScores.map((health) => health.score), [62, 90]);
@@ -189,16 +189,13 @@ projects:
   group('RunReport.summaryPage', () {
     final run = runOf([
       finding(CheckKind.deadCode, 'dead', file: 'lib/a.dart', line: 3),
-      finding(
-        CheckKind.projectHealth,
-        'Project health score: 81/100 (grade B; 10 function(s) analysed).',
-      ),
+      healthFinding(81),
     ]);
     final page = report.summaryPage([run]);
 
     test('names the dallow version and the environment', () {
-      expect(page, contains('What dallow 9.9.9 reports on 1 well-known'));
-      expect(page, contains('for every release, on test.'));
+      expect(page, contains('dallow 9.9.9 on 1 Dart and Flutter project '));
+      expect(page, contains('This run used test.'));
     });
 
     test('links each project to its page with grouped numbers', () {
@@ -217,16 +214,8 @@ projects:
 
     test('shows the score range of a multi-package project', () {
       final multi = runOf([
-        finding(
-          CheckKind.projectHealth,
-          'Project health score: 53/100 (grade F; 3 function(s) analysed).',
-          package: 'a',
-        ),
-        finding(
-          CheckKind.projectHealth,
-          'Project health score: 100/100 (grade A; 3 function(s) analysed).',
-          package: 'b',
-        ),
+        healthFinding(53, package: 'a'),
+        healthFinding(100, package: 'b'),
       ]);
 
       expect(report.summaryPage([multi]), contains('| 53–100 |'));
