@@ -402,6 +402,8 @@ complexity:
   max-cognitive: 20
 ```
 
+- A blank `exclude`, `generated.patterns`, `dependencies.ignore` or
+  `duplication.exclude` is an empty list. Use `[]` for an empty `entry` list.
 - `exclude` hides findings in matching Dart files. References and imports
   in those files still count. Use `duplication.exclude` to skip only the
   duplication check.
@@ -460,8 +462,17 @@ boundaries:
 
 dallow checks direct imports and exports, including conditional targets.
 It flags a forbidden dependency on the directive's line and reports each
-unmatched file once. Use `exclude` for files outside the policy, such as
-`test/**`. External packages and SDK imports are outside these rules.
+unmatched file once. Generated and excluded files still count as import
+targets, even when findings inside them are hidden. External packages and
+SDK imports are outside these rules.
+
+To skip only the boundary check in tests and tools, use an override.
+
+```yaml
+overrides:
+  - files: [test/**, bin/**, tool/**]
+    rules: {boundary-violation: off}
+```
 
 ### Generated code
 
@@ -503,8 +514,9 @@ Run `dallow config -r .` to print a YAML document per package. The root
 sets `fail-on` and `duplication.threshold` for the combined run. The
 workspace selectors below also work with `config`.
 
-In a recursive run, dallow follows references between workspace members,
-including calls from a sibling's tests and imports of `package:other/src/…`.
+In a recursive run, dallow follows references between selected workspace
+members, including calls from a sibling's tests, conditional imports and
+inherited members of re-exported classes.
 Run `pub get` first so those imports resolve to the local packages.
 A single-package run sees only that package's callers.
 
@@ -519,13 +531,24 @@ dallow analyze . --workspace core --workspace 'apps/*' --workspace '!apps/demo'
 dallow analyze . --changed-workspaces origin/main --fail-on warning
 ```
 
-Both options imply `--recursive` and work together. If no package matches,
-dallow lists the available names and paths and exits `64`.
+Both options imply `--recursive` and work together. If the `--workspace`
+patterns match no packages, dallow lists the available names and paths
+and exits `64`.
+
+Run `dallow dead-code -r` without filters before deleting a symbol, since an
+unselected package may use it.
 
 `--changed-workspaces` selects whole packages before analysis using
 `<ref>...HEAD`. A changed or deleted file counts for the closest enclosing
-member. Add `--changed-since <ref>` to filter the findings inside those
-packages or `--baseline <file>` to hide existing findings.
+member. A change to `dallow.yaml`, `analysis_options.yaml` or `pubspec.yaml`
+at the root counts for every selected member. If no selected member
+changed, dallow reports that on stderr and exits `0`.
+
+Add `--changed-since <ref>` to filter findings inside the selected packages
+or `--baseline <file>` to hide existing findings. `--write-baseline` replaces
+the file with results from the selected packages only. If
+`--changed-workspaces` finds no changed members, dallow leaves the file
+untouched.
 
 ## What it checks
 
@@ -538,8 +561,9 @@ candidates for removal. A field that is only written can still be unused.
 
 If a file has no reachable declarations, dallow reports one `unused-file`
 warning at the first declaration. A file with any live declaration keeps
-individual `dead-code` findings. Files with exports or unnamed extensions
-also keep individual findings because the file itself may still be used.
+individual `dead-code` findings. Files with exports, unnamed extensions or
+a live `part` also keep individual findings because callers may need the
+library itself.
 Configure `unused-file` and `dead-code` separately under `rules`.
 
 The check accounts for exports, inherited public members, overrides,
@@ -572,8 +596,10 @@ Cyclomatic complexity counts paths through the code. Cognitive complexity
 measures how many decisions you have to keep in mind at once. It starts
 at zero. Branches, loops, catches and switches cost one point plus their
 nesting depth. A switch costs the same regardless of its case count.
-An `else` or `else if` adds one point. Each run of `&&` or `||` costs one,
-so `a && b && c` costs one and `a && b || c` costs two.
+An `else` or `else if` adds one point, including in collection literals.
+For branches and loops, nesting increases inside the body. Conditions
+stay at the outer depth. Each run of `&&` or `||` costs one, so
+`a && b && c` costs one and `a && b || c` costs two.
 
 Three nested `if` statements cost six cognitive points (1 + 2 + 3).
 Three independent checks with early returns cost three. Closures are
@@ -587,7 +613,7 @@ Use these IDs in `rules`, inline comments and scripts.
 | Kind | Default severity | Meaning |
 | --- | --- | --- |
 | `dead-code` | Warning | An unreachable declaration or member |
-| `unparseable-pubspec` | Error | Invalid `pubspec.yaml`. dallow skips this package and continues with the others |
+| `unparseable-pubspec` | Error | Invalid `pubspec.yaml`, including invalid UTF-8. dallow skips this package and continues with the others |
 | `unused-file` | Warning | No declaration in the file is reachable |
 | `unused-dependency` | Warning | A regular dependency with no detected use |
 | `unused-dev-dependency` | Warning | A dev dependency with no detected use |
@@ -645,7 +671,9 @@ The health message also shows the total size of reported duplicate blocks
 (including top-level declarations grouped by file) and the highest
 measured complexity, even when a penalty rounds to zero. The peak includes
 suppressed functions. JSON exposes these counts and both penalties under
-`inputs` on the `project-health` finding.
+`inputs` on the `project-health` finding. Both outputs omit counts for
+checks that did not run, including dead code and duplication when using
+`dallow complexity`.
 
 ## Use as a library
 

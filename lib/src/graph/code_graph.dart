@@ -204,6 +204,10 @@ class CodeGraph {
   final List<ResolutionProblem> _resolutionProblems = [];
   final Set<CodeNode> _unownedReferences = {};
 
+  // A conditional target in a sibling has no local node to attach an edge
+  // to. Remember which default declarations were referenced or re-exported.
+  Map<Element, bool>? _conditionalUses;
+
   /// Symbols referenced from code that no node owns — chiefly the members of
   /// an unnamed extension, which cannot be named and so cannot be traced to a
   /// caller. Such code is usable anywhere in its library, so everything it
@@ -285,6 +289,9 @@ class CodeGraph {
       }
     }
 
+    if (onExternalReference != null && resolvedUnits.any(_hasAlternates)) {
+      graph._conditionalUses = {};
+    }
     for (final unit in resolvedUnits) {
       graph
         .._registerReferences(unit)
@@ -300,7 +307,21 @@ class CodeGraph {
       );
     }
 
+    graph._conditionalUses = null;
     return graph;
+  }
+
+  static bool _hasAlternates(ResolvedUnitResult unit) => unit.unit.directives
+      .whereType<NamespaceDirective>()
+      .any((d) => d.configurations.isNotEmpty);
+
+  void _rememberUse(Element element, {bool exported = false}) {
+    final uses = _conditionalUses;
+    if (uses == null) return;
+    final declaration = element.baseElement;
+    uses[declaration] = exported || (uses[declaration] ?? false);
+    final owner = declaration.enclosingElement;
+    if (owner is InstanceElement) uses[owner] ??= false;
   }
 
   /// Records every import or export in [result] of this package's own code
@@ -433,13 +454,27 @@ class CodeGraph {
   ) {
     final defaults = defaultLibrary.exportNamespace.definedNames2;
     for (final entry in alternate.exportNamespace.definedNames2.entries) {
-      final defaultElement = defaults[entry.key];
-      final alternateNode = ownerOf(entry.value);
-      final defaultNode = ownerOf(defaultElement);
-      if (alternateNode == null || defaultNode == null) continue;
-      defaultNode.references.add(alternateNode);
-      _linkAlternateMembers(defaultElement, entry.value);
+      _linkAlternate(defaults[entry.key], entry.value, member: false);
     }
+  }
+
+  void _linkAlternate(Element? source, Element target, {required bool member}) {
+    if (source == null) return;
+    final lookup = member ? memberNodeOf : ownerOf;
+    final from = lookup(source);
+    final to = lookup(target);
+    if (from != null && to != null) {
+      from.references.add(to);
+    } else {
+      final exported = _conditionalUses?[source.baseElement];
+      if (exported == null) return;
+      if (to == null) {
+        _onExternalReference?.call(target, exported: exported);
+      } else {
+        (exported ? _exportedApi : _unownedReferences).add(to);
+      }
+    }
+    if (!member) _linkAlternateMembers(source, target);
   }
 
   /// Links each member of an alternate type to the same-named member of the
@@ -456,10 +491,7 @@ class CodeGraph {
       ...alternateType.setters,
     ];
     for (final member in members) {
-      final defaultNode = memberNodeOf(_counterpartIn(defaultType, member));
-      final alternateNode = memberNodeOf(member);
-      if (defaultNode == null || alternateNode == null) continue;
-      defaultNode.references.add(alternateNode);
+      _linkAlternate(_counterpartIn(defaultType, member), member, member: true);
     }
   }
 
@@ -504,6 +536,7 @@ class CodeGraph {
     if (!isUnderLib || isUnderLibSrc) return;
 
     for (final element in library.exportNamespace.definedNames2.values) {
+      _rememberUse(element, exported: true);
       final node = ownerOf(element);
       if (node != null) {
         _exportedApi.add(node);
@@ -924,6 +957,7 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
 
   void _record(Element? referenced) {
     if (referenced == null) return;
+    _graph._rememberUse(referenced);
     final memberTarget = _graph.memberNodeOf(referenced);
     final topLevelTarget = _graph.ownerOf(referenced);
     if (memberTarget == null && topLevelTarget == null) {
@@ -1079,49 +1113,75 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   @override
   void visitIfStatement(IfStatement node) {
     complexity++;
-    final otherwise = node.elseStatement;
-    // An else-if chain introduces only one level of nesting.
     final parent = node.parent;
-    final continuation = parent is IfStatement && parent.elseStatement == node;
+    _branches(
+      node.expression,
+      node.caseClause,
+      node.thenStatement,
+      node.elseStatement,
+      continuation: parent is IfStatement && parent.elseStatement == node,
+    );
+  }
+
+  @override
+  void visitIfElement(IfElement node) {
+    final parent = node.parent;
+    _branches(
+      node.expression,
+      node.caseClause,
+      node.thenElement,
+      node.elseElement,
+      continuation: parent is IfElement && parent.elseElement == node,
+    );
+  }
+
+  // An else-if chain introduces only one level of nesting in either form.
+  void _branches(
+    Expression condition,
+    CaseClause? pattern,
+    AstNode thenBranch,
+    AstNode? otherwise, {
+    required bool continuation,
+  }) {
     cognitive += continuation ? 1 : 1 + _depth;
-    node.expression.accept(this);
-    node.caseClause?.accept(this);
-    _depth++;
-    node.thenStatement.accept(this);
-    if (otherwise != null && otherwise is! IfStatement) {
-      cognitive++;
+    condition.accept(this);
+    pattern?.accept(this);
+    _body(thenBranch);
+    if (otherwise == null) return;
+    if (otherwise is IfStatement || otherwise is IfElement) {
       otherwise.accept(this);
+    } else {
+      cognitive++;
+      _body(otherwise);
     }
+  }
+
+  void _body(AstNode body) {
+    _depth++;
+    body.accept(this);
     _depth--;
-    if (otherwise is IfStatement) otherwise.accept(this);
   }
 
-  @override
-  void visitIfElement(IfElement node) => _nested(node);
-
-  @override
-  void visitForStatement(ForStatement node) {
+  void _loop(AstNode header, AstNode body) {
     complexity++;
-    _nested(node);
+    cognitive += 1 + _depth;
+    header.accept(this);
+    _body(body);
   }
 
   @override
-  void visitForElement(ForElement node) {
-    complexity++;
-    _nested(node);
-  }
+  void visitForStatement(ForStatement node) =>
+      _loop(node.forLoopParts, node.body);
 
   @override
-  void visitWhileStatement(WhileStatement node) {
-    complexity++;
-    _nested(node);
-  }
+  void visitForElement(ForElement node) => _loop(node.forLoopParts, node.body);
 
   @override
-  void visitDoStatement(DoStatement node) {
-    complexity++;
-    _nested(node);
-  }
+  void visitWhileStatement(WhileStatement node) =>
+      _loop(node.condition, node.body);
+
+  @override
+  void visitDoStatement(DoStatement node) => _loop(node.condition, node.body);
 
   // A switch is a single cognitive decision, regardless of arm count.
   @override

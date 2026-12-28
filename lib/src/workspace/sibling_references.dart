@@ -29,10 +29,23 @@ class SiblingReferences {
     _add(key);
     final owner = target.enclosingElement;
     if (owner is InstanceElement) _add(_key(owner));
-    if (exported && target is InstanceElement) {
-      for (final member in target.children.where((e) => e.isPublic)) {
-        _add(_key(member));
+    if (exported && target is InstanceElement) _exposeApi(target);
+  }
+
+  void _exposeApi(InstanceElement target) {
+    _exposeMembers(target);
+    // A public re-export exposes inherited API even if a show clause
+    // excludes the base class.
+    if (target is InterfaceElement) {
+      for (final type in target.allSupertypes) {
+        if (!type.element.library.isInSdk) _exposeMembers(type.element);
       }
+    }
+  }
+
+  void _exposeMembers(InstanceElement type) {
+    for (final member in type.children.where((e) => e.isPublic)) {
+      _add(_key(member));
     }
   }
 

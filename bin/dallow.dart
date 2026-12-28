@@ -336,7 +336,7 @@ abstract class _ConfiguredCommand extends Command<int> {
       );
     }
     final ref = argResults!['changed-workspaces'] as String?;
-    return selectWorkspace(
+    final selected = selectWorkspace(
       root,
       discovery,
       patterns: argResults!['workspace'] as List<String>,
@@ -348,6 +348,10 @@ abstract class _ConfiguredCommand extends Command<int> {
               includeDeleted: true,
             ),
     );
+    if (selected.packageRoots.isEmpty) {
+      stderr.writeln('No changed packages since $ref.');
+    }
+    return selected;
   }
 }
 
@@ -420,7 +424,7 @@ abstract class _CheckCommand extends _ConfiguredCommand {
         ? DuplicationStats()
         : null;
 
-    final findings = _recursive
+    final result = _recursive
         ? await _analyzeWorkspace(
             root,
             explicitConfig,
@@ -441,8 +445,12 @@ abstract class _CheckCommand extends _ConfiguredCommand {
     // --write-baseline short-circuits the gate: capture all current findings
     // and exit 0, regardless of --changed-since / --baseline.
     final writeBaseline = argResults!['write-baseline'] as String?;
-    if (writeBaseline != null) return _writeBaseline(writeBaseline, findings);
+    if (writeBaseline != null) {
+      if (result == null) return _ExitCode.success;
+      return _writeBaseline(writeBaseline, result);
+    }
 
+    final findings = result ?? const <Finding>[];
     final gated = await _applyGate(findings, root);
     // Validate gate inputs before writing, but keep the whole-package score
     // even when a baseline hides the project-health finding.
@@ -516,7 +524,9 @@ abstract class _CheckCommand extends _ConfiguredCommand {
 
   bool get _allowUnresolved => argResults!['allow-unresolved'] as bool;
 
-  Future<List<Finding>> _analyzeWorkspace(
+  /// Return null when no member changed so an empty run cannot replace a
+  /// baseline. Scanning a clean package still produces an empty list.
+  Future<List<Finding>?> _analyzeWorkspace(
     String root,
     DallowConfig? explicitConfig,
     _Overrides overrides,
@@ -525,6 +535,7 @@ abstract class _CheckCommand extends _ConfiguredCommand {
   ) async {
     final discovery = await _discover(root);
     // Informational, on stderr so stdout stays clean for json/markdown.
+    if (discovery.packageRoots.isEmpty) return null;
     stderr.writeln(
       'Scanning ${discovery.packageRoots.length} packages '
       '(${discovery.strategy.name}).',

@@ -47,12 +47,24 @@ void main() {
         expect(warnings.every((f) => f.package == core), isTrue);
         expect(
           warnings.map((f) => f.symbol),
-          unorderedEquals(['unreferenced', 'Wrapper.unused', 'Hidden']),
+          unorderedEquals([
+            'unreferenced',
+            'Wrapper.unused',
+            'Hidden',
+            'unusedPlatform',
+            'unusedPlatform',
+          ]),
+        );
+        expect(
+          warnings
+              .where((f) => f.symbol == 'unusedPlatform')
+              .map((f) => f.file),
+          unorderedEquals(['lib/src/stub.dart', 'lib/src/io.dart']),
         );
         final health = results.singleWhere(
           (f) => f.package == core && f.kind == CheckKind.projectHealth,
         );
-        expect(health.message, contains('3.0 weighted findings'));
+        expect(health.message, contains('5.0 weighted findings'));
       },
     );
   }

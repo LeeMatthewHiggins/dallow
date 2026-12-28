@@ -316,23 +316,27 @@ class _ConfigParser {
     });
 
     return DallowConfig(
-      exclude: _globs(root, _Keys.exclude),
+      exclude: _globs(root, _Keys.exclude, allowNull: true),
       entry: _globs(root, _Keys.entry),
       overrides: _overrides(root),
       usedAnnotations: _strings(deadCode, _Keys.usedAnnotations).toSet(),
       boundaries: _boundaries(root),
       reportGenerated: _bool(generated, _Keys.report) ?? false,
-      generatedPatterns: _globs(generated, _Keys.patterns),
+      generatedPatterns: _globs(generated, _Keys.patterns, allowNull: true),
       failOn: _enumValue(root, _Keys.failOn, FailOn.values),
       rules: _rules(root),
-      ignoredDependencies: _strings(dependencies, _Keys.ignore).toSet(),
+      ignoredDependencies: _strings(
+        dependencies,
+        _Keys.ignore,
+        allowNull: true,
+      ).toSet(),
       maxCycleSize: _int(circular, _Keys.maxCycleSize, min: minCycleSize),
       minBlockSize: _int(
         duplication,
         _Keys.minBlockSize,
         min: minDuplicateBlockSize,
       ),
-      duplicationExclude: _globs(duplication, _Keys.exclude),
+      duplicationExclude: _globs(duplication, _Keys.exclude, allowNull: true),
       minLines: _int(duplication, _Keys.minLines, min: defaultDuplicateLines),
       duplicationThreshold: _percentage(duplication, _Keys.threshold),
       duplicationIncludesTests: _bool(duplication, _Keys.includeTests) ?? false,
@@ -469,9 +473,10 @@ class _ConfigParser {
     }
   }
 
-  List<String> _strings(YamlMap map, String key) {
+  // Original list settings may be present with all items commented out.
+  List<String> _strings(YamlMap map, String key, {bool allowNull = false}) {
     final value = map[key];
-    if (!map.containsKey(key)) return const [];
+    if (!map.containsKey(key) || (value == null && allowNull)) return const [];
     if (value is YamlList &&
         value.every((item) => item is String && item.trim().isNotEmpty)) {
       return value.cast<String>().toList(growable: false);
@@ -479,8 +484,8 @@ class _ConfigParser {
     throw _error("'$key' must be a list of strings with non-empty values.");
   }
 
-  List<String> _globs(YamlMap map, String key) {
-    final patterns = _strings(map, key);
+  List<String> _globs(YamlMap map, String key, {bool allowNull = false}) {
+    final patterns = _strings(map, key, allowNull: allowNull);
     for (final pattern in patterns) {
       try {
         Glob(pattern, context: p.posix);
