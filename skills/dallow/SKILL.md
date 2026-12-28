@@ -76,7 +76,7 @@ for one package.
 dallow analyze . --badge dallow.svg --fail-on never
 ```
 
-The SVG shows the full package score and grade before inline suppressions,
+The SVG shows the full package score and grade after inline suppressions and before
 `--changed-since` or `--baseline`. Relative paths start in the working
 directory. dallow creates missing parent directories and still prints the
 usual report. To display the badge, commit the SVG alongside the README

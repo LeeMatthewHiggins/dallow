@@ -68,9 +68,8 @@ diff -u dallow.svg build/dallow.svg
   `dallow analyze packages/app --badge docs/app.svg` from a monorepo root.
   Keep the `project-health` rule enabled and run `--recursive` and
   `--write-baseline` separately.
-- The badge uses the [full package score](#health-score). Filtering the
-  report to changed files, applying a baseline or suppressing a finding
-  leaves the score unchanged.
+- The [package score](#health-score) honours inline suppressions.
+  Changed-file filters and baselines only affect the report and exit code.
 
 ## Usage
 
@@ -184,6 +183,8 @@ dallow matches findings by kind, file, symbol and normalised message.
 Moving a declaration a few lines won't make the finding new. Refresh the
 baseline as you fix issues. Writing a baseline records findings before
 inline suppressions and ignores `--changed-since` and `--baseline`.
+The saved health score honours suppressions so an unchanged project
+matches its baseline on the next run.
 
 ### Inline suppression (`dallow-ignore`)
 
@@ -322,6 +323,11 @@ Grades are A (90–100), B (80–89), C (70–79), D (60–69) and F (0–59).
 Use the same settings over time to track a project's progress. A single
 finding can move the score considerably in a small package.
 
+An inline `dallow-ignore` removes the matching finding from the score,
+including a complexity penalty. The function still counts towards package
+size. Baselines and `--changed-since` filter the report after scoring, so
+the badge still reflects the whole package.
+
 **Complexity costs up to 60 points.** Each function, method, constructor
 or closure starts at 1. Branches, loops, switch cases, catch clauses and
 the operators `&&`, `||`, `?:` and `??` add to its complexity. A body over
@@ -370,7 +376,8 @@ Future<void> main() async {
 ```
 
 Use `analyzeWorkspace` for multiple packages. Both functions accept
-`checks:` and `config:`. They return findings before CLI filters.
+`checks:` and `config:`. Pass `ignores: IgnoreMode.raw` to include
+suppressed findings in both the report and the score.
 See [example.dart](example/example.dart) for reporting and exit codes.
 
 ## Contributing

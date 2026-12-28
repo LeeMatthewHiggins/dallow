@@ -63,8 +63,11 @@ enum Check {
 
 /// How inline suppression comments affect the result of an analysis.
 enum IgnoreMode {
-  /// Keep the original findings for callers such as baseline writers.
+  /// Keep the original findings and score.
   raw,
+
+  /// Record all findings but use the same score as a normal analysis.
+  baseline,
 
   /// Apply directives in each package before combining its results.
   apply,
@@ -78,6 +81,9 @@ enum IgnoreMode {
 /// combined findings. The symbol graph is built at most once and
 /// shared across the checks that need it.
 ///
+/// Suppressed findings are excluded from the report and score. Set [ignores]
+/// to [IgnoreMode.raw] to measure the code without applying directives.
+///
 /// Settings come from [config], or from the package's `dallow.yaml` when
 /// [config] is omitted. An explicit [maxCycleSize], [minBlockSize],
 /// [maxComplexity], [reportGenerated] or [duplicationIncludesTests] argument
@@ -87,7 +93,7 @@ enum IgnoreMode {
 Future<List<Finding>> analyze(
   String rootPath, {
   Set<Check> checks = Check.all,
-  IgnoreMode ignores = IgnoreMode.raw,
+  IgnoreMode ignores = IgnoreMode.apply,
   int? maxCycleSize,
   int? minBlockSize,
   int? maxComplexity,
@@ -112,8 +118,7 @@ Future<List<Finding>> analyze(
   );
 
   final findings = [...await run.graphFindings(), ...run.sourceFindings()];
-  final result = run.withHealth(_applyRules(findings, settings.rules).toList());
-  return run.applyIgnores(result, ignores);
+  return run.finish(_applyRules(findings, settings.rules).toList(), ignores);
 }
 
 /// One package's analysis: the requested checks, run under resolved settings.
@@ -134,14 +139,32 @@ class _AnalysisRun {
   ComplexityResult? _complexity;
   Iterable<String> _resolvedFiles = const [];
 
-  List<Finding> applyIgnores(List<Finding> findings, IgnoreMode mode) {
-    if (mode == IgnoreMode.raw) return findings;
+  List<Finding> finish(List<Finding> findings, IgnoreMode mode) {
+    if (mode == IgnoreMode.raw) return withHealth(findings);
     final directives = const SuppressionScanner().scan(
       root,
       resolvedFiles: _resolvedFiles,
     );
+    // Match raw complexity measurements too. The configured severity of
+    // high-complexity affects the gate, not the weight of each function.
+    final complexity = _complexity;
+    if (complexity != null && !directives.isEmpty) {
+      _complexity = ComplexityResult(
+        maxComplexity: complexity.maxComplexity,
+        functions: complexity.functions,
+        findings: directives.apply(complexity.findings),
+      );
+    }
+    final visible = directives.apply(findings);
+    final scored = withHealth(visible);
+    if (mode == IgnoreMode.baseline) {
+      return [
+        ...findings,
+        ...scored.where((f) => f.kind == CheckKind.projectHealth),
+      ];
+    }
     return [
-      ...directives.apply(findings),
+      ...scored,
       if (mode == IgnoreMode.reportUnused) ...directives.unusedFindings,
     ];
   }
@@ -264,7 +287,7 @@ Finding _unresolvedFinding(ResolutionProblem problem) => Finding(
 Future<List<Finding>> analyzeWorkspace(
   String root, {
   Set<Check> checks = Check.all,
-  IgnoreMode ignores = IgnoreMode.raw,
+  IgnoreMode ignores = IgnoreMode.apply,
   int? maxCycleSize,
   int? minBlockSize,
   int? maxComplexity,

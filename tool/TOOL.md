@@ -83,7 +83,7 @@ and diagnostics to stderr. Only `--badge` and `--write-baseline` write files.
 ```
 
 The [badge](https://github.com/LeeMatthewHiggins/dallow#score-badge) shows the
-package score and grade before inline suppressions, changed-file filtering
+package score after inline suppressions and before changed-file filtering
 or baselines. Relative paths start in the working directory. dallow creates
 missing directories and keeps the usual report and exit policy.
 
