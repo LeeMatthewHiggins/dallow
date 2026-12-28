@@ -16,7 +16,6 @@ class BoundaryCheck {
     final findings = <Finding>[];
     for (final path in graph.imports.keys) {
       final file = p.relative(path, from: graph.rootPath);
-      if (!scope.reports(file)) continue;
       final zone = policy.isFeatureFirst
           ? _featureZone(file)
           : scope.zoneFor(file);
@@ -35,15 +34,18 @@ class BoundaryCheck {
     }
 
     findings.addAll(_violations(graph, zones));
-    return findings..sort(compareFindingsByLocation);
+    // Generated and excluded files can still be the target of a forbidden
+    // dependency. Only the source of a finding controls its visibility.
+    return findings.where(scope.reportsFinding).toList()
+      ..sort(compareFindingsByLocation);
   }
 
   Iterable<Finding> _violations(
     CodeGraph graph,
     Map<String, String> zones,
   ) sync* {
-    // Missing zones already have one finding per file. External libraries
-    // and ignored files have no entry in this package's zone map either.
+    // Unzoned files already have one finding per file. External libraries
+    // have no entry in this package's zone map.
     for (final site in graph.importSites) {
       final from = zones[site.source];
       final to = zones[site.target];
