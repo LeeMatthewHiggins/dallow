@@ -3,6 +3,9 @@ import 'package:yaml/yaml.dart';
 
 final _aliasOrAnchor = RegExp(r'(?:^|[\s\[{,])[&*][\w-]+');
 
+bool _canEdit(String source) =>
+    LinePatch.supports(source) && !_aliasOrAnchor.hasMatch(source);
+
 // YAML parsing expects decoded content without the UTF-8 marker. Keep
 // the original text in LinePatch so it is written back unchanged.
 String manifestContent(String source) =>
@@ -12,7 +15,7 @@ String manifestContent(String source) =>
 /// path dependencies, anchors, aliases and inline maps to manual review.
 LinePatch manifestPatch(String source, Set<String> unused) {
   final patch = LinePatch('pubspec.yaml', source);
-  if (unused.isEmpty || _aliasOrAnchor.hasMatch(source)) return patch;
+  if (unused.isEmpty || !_canEdit(source)) return patch;
   final root = loadYamlNode(manifestContent(source)) as YamlMap;
   final dependencies = root['dependencies'];
   if (dependencies is! YamlMap || dependencies.style != CollectionStyle.BLOCK) {

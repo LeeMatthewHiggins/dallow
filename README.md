@@ -103,8 +103,12 @@ dart test
 
 The command removes unused dependencies with simple, one-line version
 constraints and unreferenced private functions, class methods and constants
-on their own lines. It never deletes whole files. It respects `dallow.yaml` and inline suppressions.
-It keeps packages named in Flutter plugin declarations or asset literals.
+on their own lines. It never deletes whole files. It respects `dallow.yaml`
+and inline suppressions. It skips files with bare carriage returns and
+preserves LF and CRLF line endings.
+
+It keeps packages named in Flutter plugin declarations or in asset
+literals that remain after the edits.
 If linked Dart files, directories or configuration could hide imports,
 dallow leaves the manifest untouched. Use `dependencies.ignore` to protect
 other packages used outside Dart.

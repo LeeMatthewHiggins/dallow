@@ -10,7 +10,12 @@ class LinePatch {
     : lines = _line.allMatches(original).map((m) => m[0]!).toList();
 
   static final _line = RegExp(r'[^\n]*\n|[^\n]+$');
+  static final _bareCr = RegExp(r'\r(?!\n)');
   static const _context = 3;
+
+  // The YAML scanner also treats a lone CR as a line break. Our line
+  // edits and unified diffs require LF or CRLF to agree on line numbers.
+  static bool supports(String source) => !_bareCr.hasMatch(source);
 
   // Dart's UTF-8 decoder strips a leading BOM. Keep it in the original
   // snapshot so stale-plan checks and replacement files preserve it.
