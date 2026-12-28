@@ -294,8 +294,9 @@ members and fields of FFI `Struct` and `Union` types.
   or exports. Check barrel files when a group is large.
 - **Duplication** compares token sequences, ignoring directives and
   normalising identifiers and literals. Renaming variables still produces
-  a match. Use `--include-tests` to scan `test/`, `integration_test/` and
-  `test_driver/` for repeated blocks.
+  a match. Each finding lists every copy in file and line order, including
+  copies in other files. Use `--include-tests` to scan `test/`,
+  `integration_test/` and `test_driver/` for repeated blocks.
 
 ### Finding kinds
 

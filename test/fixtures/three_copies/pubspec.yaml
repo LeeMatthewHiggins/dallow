@@ -1,0 +1,4 @@
+name: three_copies
+publish_to: none
+environment:
+  sdk: ^3.11.0
