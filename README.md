@@ -285,6 +285,7 @@ cause exit `64`.
 exclude:
   - lib/legacy/**
   - "*_legacy.dart"
+entry: [lib/src/hooks/**]
 generated:
   report: false
   patterns: ["*.gql.dart"]
@@ -292,6 +293,9 @@ fail-on: warning
 rules:
   dead-code: error
   circular-import: off
+overrides:
+  - files: [lib/src/experimental/**]
+    rules: {dead-code: warning}
 dependencies:
   ignore: [build_runner]
 circular:
@@ -313,6 +317,12 @@ complexity:
 - `rules` accepts `error`, `warning`, `info` or `off` for each finding kind
   except `unused-ignore`, which has its own flag. See how rule settings
   affect the [health score](#health-score).
+- Use `entry` for files loaded by a framework or another external caller.
+  dallow keeps their declarations, members and the code they call.
+- Each `overrides` item needs `files` globs and a `rules` map. For each
+  kind, the last matching rule wins over the package setting. The example
+  above lowers dead-code errors to warnings in the experimental directory.
+  Findings without a file, such as `project-health`, use the package setting.
 
 ### Generated code
 

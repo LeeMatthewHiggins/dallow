@@ -35,6 +35,12 @@ enum RuleLevel {
   final Severity? severity;
 }
 
+/// Rule levels applied only to files matched by one of the globs.
+typedef RuleOverride = ({
+  List<String> files,
+  Map<CheckKind, RuleLevel> rules,
+});
+
 /// The settings read from a package's `dallow.yaml`.
 ///
 /// Every field is optional; [DallowConfig.defaults] is what a package without
@@ -43,6 +49,8 @@ enum RuleLevel {
 class DallowConfig {
   const DallowConfig({
     this.exclude = const [],
+    this.entry = const [],
+    this.overrides = const [],
     this.reportGenerated = false,
     this.generatedPatterns = const [],
     this.failOn,
@@ -94,6 +102,12 @@ class DallowConfig {
   /// the symbol graph, so code they reference stays reachable.
   final List<String> exclude;
 
+  /// Globs declaring files whose symbols can be called from outside Dart.
+  final List<String> entry;
+
+  /// Per-file rules, in declaration order. Later matches take precedence.
+  final List<RuleOverride> overrides;
+
   /// Whether findings located in generated files are reported.
   final bool reportGenerated;
 
@@ -133,6 +147,8 @@ class DallowConfig {
     bool? duplicationIncludesTests,
   }) => DallowConfig(
     exclude: exclude,
+    entry: entry,
+    overrides: overrides,
     reportGenerated: reportGenerated ?? this.reportGenerated,
     generatedPatterns: generatedPatterns,
     failOn: failOn,
@@ -148,6 +164,9 @@ class DallowConfig {
 }
 
 abstract final class _Keys {
+  static const entry = 'entry';
+  static const overrides = 'overrides';
+  static const files = 'files';
   static const exclude = 'exclude';
   static const generated = 'generated';
   static const report = 'report';
@@ -165,6 +184,8 @@ abstract final class _Keys {
   static const maxComplexity = 'max-complexity';
 
   static const Set<String> topLevel = {
+    entry,
+    overrides,
     exclude,
     generated,
     failOn,
@@ -210,6 +231,8 @@ class _ConfigParser {
 
     return DallowConfig(
       exclude: _globs(root, _Keys.exclude),
+      entry: _globs(root, _Keys.entry),
+      overrides: _overrides(root),
       reportGenerated: _bool(generated, _Keys.report) ?? false,
       generatedPatterns: _globs(generated, _Keys.patterns),
       failOn: _enumValue(root, _Keys.failOn, FailOn.values),
@@ -229,6 +252,27 @@ class _ConfigParser {
         min: minComplexityThreshold,
       ),
     );
+  }
+
+  List<RuleOverride> _overrides(YamlMap root) {
+    if (!root.containsKey(_Keys.overrides)) return const [];
+    final entries = root[_Keys.overrides];
+    if (entries is! YamlList) throw _error("'overrides' must be a list.");
+    return [
+      for (final (index, value) in entries.indexed)
+        _override(_section(value, 'overrides[$index]'), index),
+    ];
+  }
+
+  RuleOverride _override(YamlMap item, int index) {
+    final where = 'overrides[$index]';
+    _rejectUnknownKeys(item, {_Keys.files, _Keys.rules}, where);
+    final files = _globs(item, _Keys.files);
+    final rules = _rules(item);
+    if (files.isEmpty || rules.isEmpty) {
+      throw _error("$where needs non-empty 'files' and 'rules'.");
+    }
+    return (files: files, rules: rules);
   }
 
   Map<CheckKind, RuleLevel> _rules(YamlMap root) {
@@ -254,7 +298,8 @@ class _ConfigParser {
   /// a rule off.
   RuleLevel _ruleLevel(YamlMap section, String key) {
     if (section[key] == false) return RuleLevel.off;
-    return _enumValue(section, key, RuleLevel.values)!;
+    return _enumValue(section, key, RuleLevel.values) ??
+        (throw _error("'$key' needs a rule level."));
   }
 
   YamlMap _section(Object? value, String description) {
@@ -282,11 +327,12 @@ class _ConfigParser {
 
   List<String> _strings(YamlMap map, String key) {
     final value = map[key];
-    if (value == null) return const [];
-    if (value is YamlList && value.every((item) => item is String)) {
+    if (!map.containsKey(key)) return const [];
+    if (value is YamlList &&
+        value.every((item) => item is String && item.trim().isNotEmpty)) {
       return value.cast<String>().toList(growable: false);
     }
-    throw _error("'$key' must be a list of strings.");
+    throw _error("'$key' must be a list of strings with non-empty values.");
   }
 
   List<String> _globs(YamlMap map, String key) {

@@ -38,7 +38,9 @@ import 'package:dallow/src/graph/code_graph.dart';
 /// The check is deliberately conservative: a false "dead member" is worse than
 /// a miss, so anything reachable through inheritance or an annotation is kept.
 class DeadCodeCheck {
-  const DeadCodeCheck();
+  const DeadCodeCheck({this.isEntry});
+
+  final bool Function(String relativePath)? isEntry;
 
   List<Finding> run(CodeGraph graph) {
     final participants = _inheritanceParticipants(graph);
@@ -131,6 +133,7 @@ class DeadCodeCheck {
   /// it, or the type that declares it, carries `@pragma('vm:entry-point')`,
   /// or it is a field of a native `Struct` or `Union`.
   bool _isUsedFromOutsideDart(CodeNode node) {
+    if (isEntry?.call(node.relativePath) ?? false) return true;
     final owner = node.owner;
     if (_hasEntryPointPragma(node.element)) return true;
     if (owner == null) return false;
