@@ -54,10 +54,10 @@ class ProjectRun {
 
   /// The dependency findings of every kind.
   List<Finding> get dependencyFindings => [
-        ...of(CheckKind.unusedDependency),
-        ...of(CheckKind.missingDependency),
-        ...of(CheckKind.misplacedDependency),
-      ];
+    ...of(CheckKind.unusedDependency),
+    ...of(CheckKind.missingDependency),
+    ...of(CheckKind.misplacedDependency),
+  ];
 
   /// One score per analysed package, lowest first.
   List<HealthScore> get healthScores {

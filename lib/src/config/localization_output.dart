@@ -37,7 +37,8 @@ class LocalizationOutput {
     if (options == null && !_generatesByDefault(packageRoot)) {
       return LocalizationOutput._(null, null);
     }
-    final directory = _string(options, _GenL10n.outputDirKey) ??
+    final directory =
+        _string(options, _GenL10n.outputDirKey) ??
         _string(options, _GenL10n.arbDirKey) ??
         _GenL10n.defaultDir;
     final file =

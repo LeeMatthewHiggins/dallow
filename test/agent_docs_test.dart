@@ -57,11 +57,12 @@ void main() {
           Platform.resolvedExecutable,
           ['run', 'bin/dallow.dart', 'analyze', '--help'],
         );
-        final flags = longFlag
-            .allMatches('${help.stdout}')
-            .map((match) => match.group(1)!)
-            .toSet()
-          ..remove('help');
+        final flags =
+            longFlag
+                .allMatches('${help.stdout}')
+                .map((match) => match.group(1)!)
+                .toSet()
+              ..remove('help');
 
         expect(flags, isNotEmpty);
         for (final flag in flags) {
@@ -104,9 +105,10 @@ void main() {
     });
 
     test('lists only paths that exist', () {
-      final paths = RegExp(r'^\| `([^`]+)` \|', multiLine: true)
-          .allMatches(agents)
-          .map((match) => match.group(1)!);
+      final paths = RegExp(
+        r'^\| `([^`]+)` \|',
+        multiLine: true,
+      ).allMatches(agents).map((match) => match.group(1)!);
 
       expect(paths, isNotEmpty);
       for (final path in paths) {

@@ -64,8 +64,8 @@ bool _isDartFile(String path) =>
 /// Parses the Dart file at [path] without resolving it. Syntax errors are
 /// tolerated, so a file that does not compile is still scanned.
 ParseStringResult parseDartFile(String path) => parseString(
-      content: File(path).readAsStringSync(),
-      featureSet: FeatureSet.latestLanguageVersion(),
-      path: path,
-      throwIfDiagnostics: false,
-    );
+  content: File(path).readAsStringSync(),
+  featureSet: FeatureSet.latestLanguageVersion(),
+  path: path,
+  throwIfDiagnostics: false,
+);

@@ -76,8 +76,7 @@ void main() {
       expect(driver['informationUri']! as String, startsWith('http'));
     });
 
-    test(
-        'every CheckKind yields a rule with a non-null shortDescription.text '
+    test('every CheckKind yields a rule with a non-null shortDescription.text '
         'and defaultConfiguration.level', () {
       // Regression: the rule catalogue is built by looking each CheckKind up in
       // the description/severity maps with a null-assert. A kind missing from
@@ -94,11 +93,17 @@ void main() {
         expect(rule, isNotNull, reason: 'no rule emitted for ${kind.id}');
         final text = obj(rule!['shortDescription'])['text'];
         expect(text, isA<String>(), reason: '${kind.id} shortDescription.text');
-        expect((text! as String).trim(), isNotEmpty,
-            reason: '${kind.id} shortDescription.text is blank');
+        expect(
+          (text! as String).trim(),
+          isNotEmpty,
+          reason: '${kind.id} shortDescription.text is blank',
+        );
         final level = obj(rule['defaultConfiguration'])['level'];
-        expect(levels, contains(level),
-            reason: '${kind.id} defaultConfiguration.level');
+        expect(
+          levels,
+          contains(level),
+          reason: '${kind.id} defaultConfiguration.level',
+        );
       }
     });
 
@@ -134,31 +139,35 @@ void main() {
       expect(obj(physical['region'])['startLine'], 12);
     });
 
-    test('a file-less finding still produces a valid result without locations',
-        () {
-      final result = obj(theResults([fileless]).single);
-      expect(result['ruleId'], CheckKind.circularImport.id);
-      expect(result['level'], 'warning');
-      expect(obj(result['message'])['text'], fileless.message);
-      // No physicalLocation: a result with no locations is still valid SARIF.
-      expect(result.containsKey('locations'), isFalse);
-    });
+    test(
+      'a file-less finding still produces a valid result without locations',
+      () {
+        final result = obj(theResults([fileless]).single);
+        expect(result['ruleId'], CheckKind.circularImport.id);
+        expect(result['level'], 'warning');
+        expect(obj(result['message'])['text'], fileless.message);
+        // No physicalLocation: a result with no locations is still valid SARIF.
+        expect(result.containsKey('locations'), isFalse);
+      },
+    );
 
     test('error severity maps to the SARIF error level', () {
       expect(obj(theResults([errorLevel]).single)['level'], 'error');
     });
 
-    test('a pubspec.yaml-level finding (file but no line) carries no locations',
-        () {
-      // GitHub code scanning needs `region.startLine` to place an annotation;
-      // a `physicalLocation` with a file but no region pins to line 1. So a
-      // finding with a file but no line must emit no `locations` at all, with
-      // the file it concerns preserved in the message text instead.
-      final result = obj(theResults([errorLevel]).single);
-      expect(result['ruleId'], CheckKind.missingDependency.id);
-      expect(result.containsKey('locations'), isFalse);
-      expect(obj(result['message'])['text'], contains('pubspec.yaml'));
-    });
+    test(
+      'a pubspec.yaml-level finding (file but no line) carries no locations',
+      () {
+        // GitHub code scanning needs `region.startLine` to place an annotation;
+        // a `physicalLocation` with a file but no region pins to line 1. So a
+        // finding with a file but no line must emit no `locations` at all, with
+        // the file it concerns preserved in the message text instead.
+        final result = obj(theResults([errorLevel]).single);
+        expect(result['ruleId'], CheckKind.missingDependency.id);
+        expect(result.containsKey('locations'), isFalse);
+        expect(obj(result['message'])['text'], contains('pubspec.yaml'));
+      },
+    );
 
     test('every result ruleId matches a declared rule id', () {
       final findings = [located, fileless, errorLevel];

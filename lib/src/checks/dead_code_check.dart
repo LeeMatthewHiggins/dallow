@@ -73,21 +73,23 @@ class DeadCodeCheck {
   }
 
   Finding _topLevelFinding(CodeNode node) => Finding(
-        kind: CheckKind.deadCode,
-        severity: Severity.warning,
-        message: "Unused ${_describe(node)} '${node.name}' is never "
-            'referenced from any entrypoint.',
-        file: node.relativePath,
-        line: node.line,
-        symbol: node.name,
-      );
+    kind: CheckKind.deadCode,
+    severity: Severity.warning,
+    message:
+        "Unused ${_describe(node)} '${node.name}' is never "
+        'referenced from any entrypoint.',
+    file: node.relativePath,
+    line: node.line,
+    symbol: node.name,
+  );
 
   Finding _memberFinding(CodeNode node) {
     final qualified = '${node.enclosingName}.${node.name}';
     return Finding(
       kind: CheckKind.deadCode,
       severity: Severity.warning,
-      message: "Unused ${_describeMember(node)} '$qualified' is never "
+      message:
+          "Unused ${_describeMember(node)} '$qualified' is never "
           'referenced from any entrypoint.',
       file: node.relativePath,
       line: node.line,

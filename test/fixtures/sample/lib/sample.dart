@@ -23,7 +23,7 @@ String runSample() {
     p.basename('a/b'),
     describeService(),
     platformName(),
-    '${makeCircle()}'
+    '${makeCircle()}',
   ];
   return items.firstOrNull ?? '';
 }

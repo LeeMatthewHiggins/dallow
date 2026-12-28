@@ -30,7 +30,7 @@ class CheckoutException implements Exception {
 /// A project's source at its pinned revision, with dependencies resolved.
 class Checkout {
   Checkout(this.project, {required String workDirectory})
-      : directory = p.join(workDirectory, project.slug);
+    : directory = p.join(workDirectory, project.slug);
 
   final ReferenceProject project;
 
@@ -64,36 +64,36 @@ class Checkout {
   }
 
   List<String> _pubGetDirectories() => [
-        for (final path in project.pubGetPaths)
-          if (path.endsWith(_Pub.everyPackageSuffix))
-            ..._packagesIn(_parentOf(path))
-          else
-            p.join(directory, path),
-      ];
+    for (final path in project.pubGetPaths)
+      if (path.endsWith(_Pub.everyPackageSuffix))
+        ..._packagesIn(_parentOf(path))
+      else
+        p.join(directory, path),
+  ];
 
   String _parentOf(String everyPackagePath) => p.join(
-        directory,
-        everyPackagePath.substring(
-          0,
-          everyPackagePath.length - _Pub.everyPackageSuffix.length,
-        ),
-      );
+    directory,
+    everyPackagePath.substring(
+      0,
+      everyPackagePath.length - _Pub.everyPackageSuffix.length,
+    ),
+  );
 
   List<String> _packagesIn(String parent) => [
-        for (final entry in Directory(parent).listSync())
-          if (entry is Directory &&
-              File(p.join(entry.path, _Pub.manifest)).existsSync())
-            entry.path,
-      ]..sort();
+    for (final entry in Directory(parent).listSync())
+      if (entry is Directory &&
+          File(p.join(entry.path, _Pub.manifest)).existsSync())
+        entry.path,
+  ]..sort();
 
   Future<void> _pubGet(String target) => _run(
-        project.pubTool.name,
-        ['pub', 'get'],
-        workingDirectory: target,
-        environment: {
-          if (project.isFlutterSdk) _Pub.flutterRoot: directory,
-        },
-      );
+    project.pubTool.name,
+    ['pub', 'get'],
+    workingDirectory: target,
+    environment: {
+      if (project.isFlutterSdk) _Pub.flutterRoot: directory,
+    },
+  );
 
   Future<String> _git(List<String> arguments) =>
       _run(_Git.executable, arguments, workingDirectory: directory);

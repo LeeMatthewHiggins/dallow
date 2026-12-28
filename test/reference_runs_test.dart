@@ -26,28 +26,26 @@ void main() {
     int? line,
     String? symbol,
     String? package,
-  }) =>
-      Finding(
-        kind: kind,
-        severity: Severity.warning,
-        message: message,
-        file: file,
-        line: line,
-        symbol: symbol,
-        package: package,
-      );
+  }) => Finding(
+    kind: kind,
+    severity: Severity.warning,
+    message: message,
+    file: file,
+    line: line,
+    symbol: symbol,
+    package: package,
+  );
 
   ProjectRun runOf(
     List<Finding> findings, {
     ReferenceProject project = tagged,
-  }) =>
-      ProjectRun(
-        project: project,
-        revision: '0123456789abcdef0123456789abcdef01234567',
-        dartLines: 1234567,
-        elapsed: const Duration(milliseconds: 12400),
-        findings: findings,
-      );
+  }) => ProjectRun(
+    project: project,
+    revision: '0123456789abcdef0123456789abcdef01234567',
+    dartLines: 1234567,
+    elapsed: const Duration(milliseconds: 12400),
+    findings: findings,
+  );
 
   const report = RunReport(dallowVersion: '9.9.9', environment: 'test');
 
@@ -128,11 +126,13 @@ projects:
   });
 
   group('ProjectRun', () {
-    test('labels a tagged project by its tag and a pinned one by its commit',
-        () {
-      expect(runOf(const []).revisionLabel, 'v1.2.3');
-      expect(runOf(const [], project: pinnedBySha).revisionLabel, '0123456');
-    });
+    test(
+      'labels a tagged project by its tag and a pinned one by its commit',
+      () {
+        expect(runOf(const []).revisionLabel, 'v1.2.3');
+        expect(runOf(const [], project: pinnedBySha).revisionLabel, '0123456');
+      },
+    );
 
     test('reads health scores from the finding messages, lowest first', () {
       final run = runOf([

@@ -40,10 +40,11 @@ Future<void> main(List<String> arguments) async {
   }
 
   final only = options[_Options.only] as List<String>;
-  final projects = ReferenceProject.load(options[_Options.projects] as String)
-      .where((project) => only.isEmpty || only.contains(project.slug))
-      .toList();
-  final workDirectory = options[_Options.workDirectory] as String? ??
+  final projects = ReferenceProject.load(
+    options[_Options.projects] as String,
+  ).where((project) => only.isEmpty || only.contains(project.slug)).toList();
+  final workDirectory =
+      options[_Options.workDirectory] as String? ??
       Directory.systemTemp.createTempSync('dallow_reference_').path;
 
   final runs = <ProjectRun>[];
@@ -62,7 +63,8 @@ ArgParser _argParser() => ArgParser()
   )
   ..addOption(
     _Options.workDirectory,
-    help: 'Where projects are checked out. An existing checkout is reused. '
+    help:
+        'Where projects are checked out. An existing checkout is reused. '
         'Defaults to a new temporary directory.',
   )
   ..addOption(
@@ -119,11 +121,13 @@ int _dartLinesUnder(Directory directory) {
 void _write(List<ProjectRun> runs, String output) {
   final report = RunReport(
     dallowVersion: dallowVersion,
-    environment: '${Platform.operatingSystem} with Dart '
+    environment:
+        '${Platform.operatingSystem} with Dart '
         '${Platform.version.split(' ').first}',
   );
-  File(p.join(output, _Defaults.summaryPage))
-      .writeAsStringSync(report.summaryPage(runs));
+  File(
+    p.join(output, _Defaults.summaryPage),
+  ).writeAsStringSync(report.summaryPage(runs));
   for (final run in runs) {
     File(p.join(output, RunReport.pagePath(run)))
       ..createSync(recursive: true)

@@ -10,15 +10,14 @@ Finding _dead({
   String symbol = 'foo',
   int? line,
   String message = 'Unused function foo',
-}) =>
-    Finding(
-      kind: CheckKind.deadCode,
-      severity: Severity.warning,
-      message: message,
-      file: file,
-      line: line,
-      symbol: symbol,
-    );
+}) => Finding(
+  kind: CheckKind.deadCode,
+  severity: Severity.warning,
+  message: message,
+  file: file,
+  line: line,
+  symbol: symbol,
+);
 
 void main() {
   group('fingerprint', () {
@@ -139,41 +138,42 @@ void main() {
 
     tearDown(() => repo.deleteSync(recursive: true));
 
-    test('returns only files changed since the ref (merge-base form)',
-        () async {
-      // Branch off, change a.dart only, commit.
-      await git(['checkout', '-q', '-b', 'feature']);
-      File(p.join(repo.path, 'a.dart')).writeAsStringSync('// a changed\n');
-      await git(['commit', '-aqm', 'touch a']);
+    test(
+      'returns only files changed since the ref (merge-base form)',
+      () async {
+        // Branch off, change a.dart only, commit.
+        await git(['checkout', '-q', '-b', 'feature']);
+        File(p.join(repo.path, 'a.dart')).writeAsStringSync('// a changed\n');
+        await git(['commit', '-aqm', 'touch a']);
 
-      final changed = await changedFilesSince('main', packageRoot: repo.path);
-      expect(changed, contains('a.dart'));
-      expect(changed, isNot(contains('b.dart')));
-    });
+        final changed = await changedFilesSince('main', packageRoot: repo.path);
+        expect(changed, contains('a.dart'));
+        expect(changed, isNot(contains('b.dart')));
+      },
+    );
 
-    test('resolves files relative to the package root in a sub-package',
-        () async {
-      // pkg/ is a sub-directory; its findings use pkg-relative paths.
-      final pkg = Directory(p.join(repo.path, 'pkg'))..createSync();
-      File(p.join(pkg.path, 'lib.dart')).writeAsStringSync('// x\n');
-      await git(['add', '.']);
-      await git(['commit', '-qm', 'add pkg']);
-      final base = (await Process.run(
-        'git',
-        ['-C', repo.path, 'rev-parse', 'HEAD'],
-      ))
-          .stdout
-          .toString()
-          .trim();
+    test(
+      'resolves files relative to the package root in a sub-package',
+      () async {
+        // pkg/ is a sub-directory; its findings use pkg-relative paths.
+        final pkg = Directory(p.join(repo.path, 'pkg'))..createSync();
+        File(p.join(pkg.path, 'lib.dart')).writeAsStringSync('// x\n');
+        await git(['add', '.']);
+        await git(['commit', '-qm', 'add pkg']);
+        final base = (await Process.run(
+          'git',
+          ['-C', repo.path, 'rev-parse', 'HEAD'],
+        )).stdout.toString().trim();
 
-      File(p.join(pkg.path, 'lib.dart')).writeAsStringSync('// x changed\n');
-      await git(['commit', '-aqm', 'touch pkg/lib']);
+        File(p.join(pkg.path, 'lib.dart')).writeAsStringSync('// x changed\n');
+        await git(['commit', '-aqm', 'touch pkg/lib']);
 
-      final changed = await changedFilesSince(base, packageRoot: pkg.path);
-      // Reported relative to pkg/, not the repo root.
-      expect(changed, contains('lib.dart'));
-      expect(changed, isNot(contains('pkg/lib.dart')));
-    });
+        final changed = await changedFilesSince(base, packageRoot: pkg.path);
+        // Reported relative to pkg/, not the repo root.
+        expect(changed, contains('lib.dart'));
+        expect(changed, isNot(contains('pkg/lib.dart')));
+      },
+    );
 
     test('throws GateException on a bad ref', () async {
       expect(

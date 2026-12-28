@@ -255,9 +255,9 @@ abstract final class _Placeholder {
 /// walking the shared-prefix lengths outward — never by rescanning the stream.
 class _SuffixIndex {
   _SuffixIndex(List<_LexToken> tokens)
-      : _ranks = _rank(tokens),
-        _suffixes = Int32List(tokens.length),
-        _sharedPrefix = Int32List(tokens.length) {
+    : _ranks = _rank(tokens),
+      _suffixes = Int32List(tokens.length),
+      _sharedPrefix = Int32List(tokens.length) {
     for (var i = 0; i < _suffixes.length; i++) {
       _suffixes[i] = i;
     }
@@ -293,15 +293,15 @@ class _SuffixIndex {
 
   /// Every adjacent pair of suffixes sharing at least [minLength] tokens.
   List<_Candidate> candidates(int minLength) => [
-        for (var i = 1; i < _suffixes.length; i++)
-          if (_sharedPrefix[i] >= minLength)
-            _Candidate(
-              position: i,
-              start: _suffixes[i - 1],
-              other: _suffixes[i],
-              length: _sharedPrefix[i],
-            ),
-      ];
+    for (var i = 1; i < _suffixes.length; i++)
+      if (_sharedPrefix[i] >= minLength)
+        _Candidate(
+          position: i,
+          start: _suffixes[i - 1],
+          other: _suffixes[i],
+          length: _sharedPrefix[i],
+        ),
+  ];
 
   /// Every place the block behind [candidate] starts: the run of suffixes
   /// around it that all share at least the candidate's length.

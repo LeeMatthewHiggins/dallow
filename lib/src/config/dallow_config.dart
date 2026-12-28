@@ -131,21 +131,20 @@ class DallowConfig {
     int? maxComplexity,
     bool? reportGenerated,
     bool? duplicationIncludesTests,
-  }) =>
-      DallowConfig(
-        exclude: exclude,
-        reportGenerated: reportGenerated ?? this.reportGenerated,
-        generatedPatterns: generatedPatterns,
-        failOn: failOn,
-        rules: rules,
-        ignoredDependencies: ignoredDependencies,
-        maxCycleSize: maxCycleSize ?? this.maxCycleSize,
-        minBlockSize: minBlockSize ?? this.minBlockSize,
-        duplicationExclude: duplicationExclude,
-        duplicationIncludesTests:
-            duplicationIncludesTests ?? this.duplicationIncludesTests,
-        maxComplexity: maxComplexity ?? this.maxComplexity,
-      );
+  }) => DallowConfig(
+    exclude: exclude,
+    reportGenerated: reportGenerated ?? this.reportGenerated,
+    generatedPatterns: generatedPatterns,
+    failOn: failOn,
+    rules: rules,
+    ignoredDependencies: ignoredDependencies,
+    maxCycleSize: maxCycleSize ?? this.maxCycleSize,
+    minBlockSize: minBlockSize ?? this.minBlockSize,
+    duplicationExclude: duplicationExclude,
+    duplicationIncludesTests:
+        duplicationIncludesTests ?? this.duplicationIncludesTests,
+    maxComplexity: maxComplexity ?? this.maxComplexity,
+  );
 }
 
 abstract final class _Keys {

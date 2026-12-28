@@ -65,37 +65,37 @@ class Finding {
 
   /// Returns a copy of this finding attributed to [package].
   Finding withPackage(String package) => Finding(
-        kind: kind,
-        severity: severity,
-        message: message,
-        file: file,
-        line: line,
-        symbol: symbol,
-        package: package,
-        weight: weight,
-      );
+    kind: kind,
+    severity: severity,
+    message: message,
+    file: file,
+    line: line,
+    symbol: symbol,
+    package: package,
+    weight: weight,
+  );
 
   /// Returns a copy of this finding reported at [severity].
   Finding withSeverity(Severity severity) => Finding(
-        kind: kind,
-        severity: severity,
-        message: message,
-        file: file,
-        line: line,
-        symbol: symbol,
-        package: package,
-        weight: weight,
-      );
+    kind: kind,
+    severity: severity,
+    message: message,
+    file: file,
+    line: line,
+    symbol: symbol,
+    package: package,
+    weight: weight,
+  );
 
   Map<String, Object?> toJson() => {
-        if (package != null) 'package': package,
-        'kind': kind.id,
-        'severity': severity.label,
-        'message': message,
-        if (file != null) 'file': file,
-        if (line != null) 'line': line,
-        if (symbol != null) 'symbol': symbol,
-      };
+    if (package != null) 'package': package,
+    'kind': kind.id,
+    'severity': severity.label,
+    'message': message,
+    if (file != null) 'file': file,
+    if (line != null) 'line': line,
+    if (symbol != null) 'symbol': symbol,
+  };
 }
 
 /// Orders findings by file, then by line, for stable report output.

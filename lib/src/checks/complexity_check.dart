@@ -23,14 +23,15 @@ class ComplexityCheck {
     bool Function(String relativePath)? include,
   }) {
     final threshold = maxComplexity ?? defaultMaxComplexity;
-    final functions = graph.functions
-        .where((f) => include == null || include(f.relativePath))
-        .toList(growable: false)
-      ..sort((a, b) {
-        final byFile = a.relativePath.compareTo(b.relativePath);
-        if (byFile != 0) return byFile;
-        return a.line.compareTo(b.line);
-      });
+    final functions =
+        graph.functions
+            .where((f) => include == null || include(f.relativePath))
+            .toList(growable: false)
+          ..sort((a, b) {
+            final byFile = a.relativePath.compareTo(b.relativePath);
+            if (byFile != 0) return byFile;
+            return a.line.compareTo(b.line);
+          });
 
     final findings = <Finding>[];
     for (final function in functions) {
@@ -42,7 +43,8 @@ class ComplexityCheck {
         Finding(
           kind: CheckKind.highComplexity,
           severity: severity,
-          message: "Function '${function.symbol}' has cyclomatic complexity "
+          message:
+              "Function '${function.symbol}' has cyclomatic complexity "
               '${function.complexity}; maximum is $threshold.',
           file: function.relativePath,
           line: function.line,
@@ -114,7 +116,8 @@ class ComplexityResult {
     return Finding(
       kind: CheckKind.projectHealth,
       severity: Severity.info,
-      message: 'Project health score: $score/${_Health.maxScore} '
+      message:
+          'Project health score: $score/${_Health.maxScore} '
           '(grade ${gradeFor(score)}; $declaredFunctionCount function(s) '
           'analysed, ${findings.length} over the complexity limit; '
           'complexity penalty ${_complexityPenalty()}; findings penalty '
@@ -124,7 +127,8 @@ class ComplexityResult {
   }
 
   int healthScore({required Iterable<Finding> otherFindings}) {
-    final score = _Health.maxScore -
+    final score =
+        _Health.maxScore -
         _complexityPenalty() -
         _findingPenalty(otherFindings);
     return score.clamp(0, _Health.maxScore);

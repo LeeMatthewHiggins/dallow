@@ -5,16 +5,17 @@ import 'package:dallow/dallow.dart';
 import 'package:path/path.dart' as p;
 
 Future<void> main(List<String> args) async {
-  final runner = CommandRunner<int>(
-    'dallow',
-    'Codebase intelligence for Dart and Flutter.',
-  )
-    ..addCommand(_AnalyzeCommand())
-    ..addCommand(_DeadCodeCommand())
-    ..addCommand(_DepsCommand())
-    ..addCommand(_CircularCommand())
-    ..addCommand(_DuplicationCommand())
-    ..addCommand(_ComplexityCommand());
+  final runner =
+      CommandRunner<int>(
+          'dallow',
+          'Codebase intelligence for Dart and Flutter.',
+        )
+        ..addCommand(_AnalyzeCommand())
+        ..addCommand(_DeadCodeCommand())
+        ..addCommand(_DepsCommand())
+        ..addCommand(_CircularCommand())
+        ..addCommand(_DuplicationCommand())
+        ..addCommand(_ComplexityCommand());
   runner.argParser.addFlag(
     'version',
     negatable: false,
@@ -25,7 +26,8 @@ Future<void> main(List<String> args) async {
     final topLevel = runner.parse(args);
     if (topLevel['version'] as bool) {
       stdout.writeln(
-          'dallow $dallowVersion (analyzer ${await analyzerVersion()})');
+        'dallow $dallowVersion (analyzer ${await analyzerVersion()})',
+      );
       exit(0);
     }
     final code = await runner.runCommand(topLevel) ?? 0;
@@ -76,81 +78,94 @@ abstract class _CheckCommand extends Command<int> {
         abbr: 'f',
         allowed: ['console', 'json', 'markdown', 'sarif'],
         defaultsTo: 'console',
-        help: 'Output format. `sarif` emits a SARIF 2.1.0 log for '
+        help:
+            'Output format. `sarif` emits a SARIF 2.1.0 log for '
             'code-scanning platforms.',
       )
       ..addOption(
         'fail-on',
         allowed: ['error', 'warning', 'info', 'never'],
-        help: 'Lowest severity that causes a non-zero exit code. Defaults to '
+        help:
+            'Lowest severity that causes a non-zero exit code. Defaults to '
             'the fail-on value in ${DallowConfig.fileName}, else error.',
       )
       ..addOption(
         'config',
         abbr: 'c',
-        help: 'Read settings from this file instead of the '
+        help:
+            'Read settings from this file instead of the '
             '${DallowConfig.fileName} at the package root. In a recursive '
             'run it applies to every package.',
       )
       ..addFlag(
         'include-generated',
         negatable: false,
-        help: 'Report findings located in generated code (*.g.dart, '
+        help:
+            'Report findings located in generated code (*.g.dart, '
             '*.freezed.dart, files with a generated-code header, ...). They '
             'are left out by default.',
       )
       ..addOption(
         'max-cycle-size',
-        help: 'Skip dependency cycles with more than this many files. Useful '
+        help:
+            'Skip dependency cycles with more than this many files. Useful '
             'to ignore a known barrel mega-cycle while still catching small '
             'new cycles.',
       )
       ..addOption(
         'changed-since',
-        help: 'Only report findings in files changed since this git ref '
+        help:
+            'Only report findings in files changed since this git ref '
             '(merge-base of <ref>...HEAD), e.g. origin/main or a SHA. '
             'Whole-package findings (no file / pubspec-level) are always '
             'kept. Requires the package to be inside a git work tree.',
       )
       ..addOption(
         'baseline',
-        help: 'Suppress findings recorded in this JSON baseline file, so the '
+        help:
+            'Suppress findings recorded in this JSON baseline file, so the '
             'gate fails only on findings introduced after it was written.',
       )
       ..addOption(
         'write-baseline',
-        help: 'Write the current findings to this file as a baseline and exit '
+        help:
+            'Write the current findings to this file as a baseline and exit '
             '0, instead of gating. Run once to adopt the gate on an existing '
             'codebase.',
       )
       ..addFlag(
         'include-tests',
         negatable: false,
-        help: 'Scan test code (test/, integration_test/, test_driver/) for '
+        help:
+            'Scan test code (test/, integration_test/, test_driver/) for '
             'duplication. Tests are left out of duplicate detection by '
             'default; every other check always covers them.',
       )
       ..addOption(
         'min-block-size',
-        help: 'Minimum duplicate token block size. Defaults to the '
+        help:
+            'Minimum duplicate token block size. Defaults to the '
             'configured value, else $defaultDuplicateBlockSize.',
       )
       ..addOption(
         'max-complexity',
-        help: 'Maximum cyclomatic complexity before a function is reported. '
+        help:
+            'Maximum cyclomatic complexity before a function is reported. '
             'Defaults to the configured value, else $defaultMaxComplexity.',
       )
       ..addFlag(
         'report-unused-ignores',
         negatable: false,
-        help: 'Emit an info-level unused-ignore finding for every '
+        help:
+            'Emit an info-level unused-ignore finding for every '
             "'dallow-ignore' comment that suppressed nothing (a stale "
             'directive). Off by default to keep output quiet.',
       )
       ..addFlag(
         'allow-unresolved',
         negatable: false,
-        help: 'Analyse even when some files or imports could not be resolved '
+        help:
+            'Analyse even when some files or imports could not be resolved '
             '(normally a missing `pub get`). The gaps are reported as '
             'unresolved-source warnings instead of aborting; dead-code and '
             'circular-import results may be wrong in their vicinity.',
@@ -159,7 +174,8 @@ abstract class _CheckCommand extends Command<int> {
         'recursive',
         abbr: 'r',
         negatable: false,
-        help: 'Scan every member package of a monorepo (melos / pub workspace '
+        help:
+            'Scan every member package of a monorepo (melos / pub workspace '
             '/ nested pubspecs) in one run, aggregating the results. Findings '
             'are attributed to their package. melos package globs support '
             '*, **, ?, and {a,b} brace alternation; any other syntax is '
@@ -240,24 +256,25 @@ abstract class _CheckCommand extends Command<int> {
   /// The settings given as flags, each null when its flag is absent so the
   /// configured value applies.
   _Overrides _overrides() => _Overrides(
-        maxCycleSize: _threshold(
-          'max-cycle-size',
-          minimum: minCycleSize,
-          belowMinimum: 'the smallest possible cycle; a lower value would '
-              'skip every cycle and disable the check',
-        ),
-        minBlockSize: _threshold(
-          'min-block-size',
-          minimum: minDuplicateBlockSize,
-          belowMinimum: 'smaller matches are too noisy to gate reliably',
-        ),
-        maxComplexity: _threshold(
-          'max-complexity',
-          minimum: minComplexityThreshold,
-        ),
-        reportGenerated: _enabledOrNull('include-generated'),
-        duplicationIncludesTests: _enabledOrNull('include-tests'),
-      );
+    maxCycleSize: _threshold(
+      'max-cycle-size',
+      minimum: minCycleSize,
+      belowMinimum:
+          'the smallest possible cycle; a lower value would '
+          'skip every cycle and disable the check',
+    ),
+    minBlockSize: _threshold(
+      'min-block-size',
+      minimum: minDuplicateBlockSize,
+      belowMinimum: 'smaller matches are too noisy to gate reliably',
+    ),
+    maxComplexity: _threshold(
+      'max-complexity',
+      minimum: minComplexityThreshold,
+    ),
+    reportGenerated: _enabledOrNull('include-generated'),
+    duplicationIncludesTests: _enabledOrNull('include-tests'),
+  );
 
   /// The integer given for [option], or null when the option is absent.
   int? _threshold(
