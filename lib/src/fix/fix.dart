@@ -73,17 +73,29 @@ Future<FixPlan> planFixes(String rootPath) async {
     }
     (dead[file] ??= {}).add((symbol: symbol, line: finding.line!));
   }
-  // Conditional imports and asset paths can keep a package in use even
-  // though it has no direct import in the active configuration.
-  if (snapshot.linked) unused.clear();
-  unused.removeWhere((name) => _hasOtherUse(name, sources));
   final patches = [...await declarationPatches(root, sources, dead)];
-  final yaml = manifestPatch(manifest, unused);
-  if (!yaml.isEmpty) {
-    _validateManifest(yaml.result);
-    patches.add(yaml);
+  if (!snapshot.linked && unused.isNotEmpty) {
+    _planManifest(patches, sources, unused);
   }
   return FixPlan._(root, sources, patches);
+}
+
+void _planManifest(
+  List<LinePatch> patches,
+  Map<String, String> sources,
+  Set<String> unused,
+) {
+  // Protect asset literals and other uses in the code that will remain.
+  // A literal in a removed declaration must not require another fix run.
+  final retained = {
+    ...sources,
+    for (final patch in patches) patch.path: patch.result,
+  };
+  final removable = unused.where((name) => !_hasOtherUse(name, retained));
+  final yaml = manifestPatch(sources[_manifest]!, removable.toSet());
+  if (yaml.isEmpty) return;
+  _validateManifest(yaml.result);
+  patches.add(yaml);
 }
 
 // An unused file is one report entry. Consider each private declaration

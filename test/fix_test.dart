@@ -37,6 +37,41 @@ void main() {
     expect(patch.result, original.replaceFirst('  bar: any\r\n', ''));
   });
 
+  test('a bare carriage return cannot hide a retained dependency', () {
+    const original =
+        'name: demo\ndependencies:\n'
+        '  unused: any\r  needed: any\n'
+        '  another: any\n';
+    final patch = manifestPatch(original, {'unused'});
+    expect(patch.result, original);
+  });
+
+  test(
+    'a bare carriage return cannot shift a private declaration edit',
+    () async {
+      const library =
+          'int one() => 1;\rint two() => 2;\n'
+          'int _unused() => 3;\n'
+          'int four() => 4;\n';
+      write(source, library);
+      final plan = await planFixes(root.path);
+      expect(plan.isEmpty, isTrue);
+    },
+  );
+
+  test(
+    'a removed declaration cannot defer a manifest edit to another run',
+    () async {
+      write(manifest, 'name: demo\ndependencies:\n  unused: any\n');
+      write(source, "String _dead() => 'unused';\n");
+      final plan = await planFixes(root.path);
+      expect(plan.diff, contains('-String _dead'));
+      expect(plan.diff, contains('-  unused: any'));
+      expect(plan.apply(), isTrue);
+      expect((await planFixes(root.path)).isEmpty, isTrue);
+    },
+  );
+
   test('leaves complex dependency specifications to manual review', () {
     const original = 'name: demo\ndependencies:\n  foo:\n    path: ../foo\n';
     expect(manifestPatch(original, {'foo'}).isEmpty, isTrue);

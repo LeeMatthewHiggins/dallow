@@ -52,6 +52,7 @@ Future<List<LinePatch>> declarationPatches(
 }
 
 bool _canEdit(ResolvedUnitResult result) {
+  if (!LinePatch.supports(result.content)) return false;
   if (result.diagnostics.any((d) => d.severity == diagnostics.Severity.error)) {
     return false;
   }
