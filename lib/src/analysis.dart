@@ -259,6 +259,8 @@ class _AnalysisRun {
     if (complexity == null) return findings;
 
     final health = complexity.healthFinding(
+      measuredDuplication: checks.contains(Check.duplication),
+      measuredDeadCode: checks.contains(Check.deadCode),
       otherFindings: findings.where(
         (f) => !_excludedFromHealth.contains(f.kind),
       ),

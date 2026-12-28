@@ -66,9 +66,13 @@ dallow and analyzer versions in the binary.
 | `--report-unused-ignores` | Report `dallow-ignore` comments that suppressed nothing | off |
 
 Both workspace selectors imply `--recursive` and compose with `--changed-since`
-and `--baseline`. No matches means exit `64` with the available packages.
-With `-r`, the dead-code check includes resolved references from sibling
-packages, including their tests. Run `pub get` in the workspace first.
+and `--baseline`. Unmatched `--workspace` patterns exit `64` and list
+available packages. If no selected member changed, `--changed-workspaces`
+exits `0`. A baseline written after a scan covers only the selected members.
+
+With `-r`, the dead-code check follows references from selected siblings,
+including their tests. Run `pub get` first and check the full workspace
+before deleting a symbol.
 
 Set `boundaries.preset` to `layered` or `feature-first`, or define
 `boundaries.zones` and `boundaries.rules`. A forbidden import or export

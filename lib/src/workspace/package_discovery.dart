@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:checked_yaml/checked_yaml.dart';
+import 'package:dallow/src/util/pubspec.dart';
 import 'package:path/path.dart' as p;
-import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:yaml/yaml.dart';
 
 /// How a workspace's member packages were discovered from a root.
@@ -68,7 +68,7 @@ WorkspaceDiscovery discoverWorkspace(String root) {
 
   final rootPubspec = File(p.join(normalisedRoot, 'pubspec.yaml'));
   if (rootPubspec.existsSync()) {
-    final members = _workspaceMembers(rootPubspec.readAsStringSync());
+    final members = _workspaceMembers(rootPubspec);
     if (members.isNotEmpty) {
       final roots = <String>[];
       for (final relative in members) {
@@ -103,9 +103,9 @@ _MelosConfig _melosGlobs(String yamlSource) {
 /// The `workspace:` member paths of a pub-workspace root pubspec, or empty when
 /// the field is absent. `pubspec_parse` exposes this as a list of relative
 /// paths (not globs).
-List<String> _workspaceMembers(String yamlSource) {
+List<String> _workspaceMembers(File file) {
   try {
-    return Pubspec.parse(yamlSource).workspace ?? const [];
+    return readPubspec(file).workspace ?? const [];
   } on ParsedYamlException {
     // Fall back to nested discovery so the dependency check can report
     // the root manifest error and still inspect the other packages.

@@ -273,7 +273,7 @@ abstract class _CheckCommand extends Command<int> {
         ? DuplicationStats()
         : null;
 
-    final findings = _recursive
+    final result = _recursive
         ? await _analyzeWorkspace(
             root,
             explicitConfig,
@@ -301,8 +301,12 @@ abstract class _CheckCommand extends Command<int> {
     // --write-baseline short-circuits the gate: capture all current findings
     // and exit 0, regardless of --changed-since / --baseline.
     final writeBaseline = argResults!['write-baseline'] as String?;
-    if (writeBaseline != null) return _writeBaseline(writeBaseline, findings);
+    if (writeBaseline != null) {
+      if (result == null) return _ExitCode.success;
+      return _writeBaseline(writeBaseline, result);
+    }
 
+    final findings = result ?? const <Finding>[];
     final gated = await _applyGate(findings, root);
     // Validate gate inputs before writing, but keep the whole-package score
     // even when a baseline hides the project-health finding.
@@ -432,7 +436,9 @@ abstract class _CheckCommand extends Command<int> {
     return value;
   }
 
-  Future<List<Finding>> _analyzeWorkspace(
+  /// Return null when no member changed so an empty run cannot replace a
+  /// baseline. Scanning a clean package still produces an empty list.
+  Future<List<Finding>?> _analyzeWorkspace(
     String root,
     DallowConfig? explicitConfig,
     _Overrides overrides,
@@ -461,6 +467,10 @@ abstract class _CheckCommand extends Command<int> {
             ),
     );
     // Informational, on stderr so stdout stays clean for json/markdown.
+    if (discovery.packageRoots.isEmpty) {
+      stderr.writeln('No changed packages since $ref.');
+      return null;
+    }
     stderr.writeln(
       'Scanning ${discovery.packageRoots.length} packages '
       '(${discovery.strategy.name}).',

@@ -15,8 +15,21 @@ void main() {
     expect(file.severity, Severity.warning);
     expect(
       results.where((f) => f.kind == CheckKind.deadCode).map((f) => f.symbol),
-      unorderedEquals(['unused', '_unusedInBarrel', '_unusedWithExtension']),
+      unorderedEquals([
+        'unused',
+        '_unusedInBarrel',
+        '_unusedWithExtension',
+        'dead',
+      ]),
     );
+  });
+
+  test('keeps the defining library when an exported part is live', () async {
+    final results = await analyze(fixture, checks: {Check.deadCode});
+    final root = results.singleWhere((f) => f.file == 'lib/src/root.dart');
+    expect(root.kind, CheckKind.deadCode);
+    expect(root.symbol, 'dead');
+    expect(results.where((f) => f.file == 'lib/src/child.dart'), isEmpty);
   });
 
   test('controls unused-file separately from dead-code', () async {
