@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:checked_yaml/checked_yaml.dart';
 import 'package:path/path.dart' as p;
 import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:yaml/yaml.dart';
@@ -103,8 +104,13 @@ _MelosConfig _melosGlobs(String yamlSource) {
 /// the field is absent. `pubspec_parse` exposes this as a list of relative
 /// paths (not globs).
 List<String> _workspaceMembers(String yamlSource) {
-  final pubspec = Pubspec.parse(yamlSource);
-  return pubspec.workspace ?? const [];
+  try {
+    return Pubspec.parse(yamlSource).workspace ?? const [];
+  } on ParsedYamlException {
+    // Fall back to nested discovery so the dependency check can report
+    // the root manifest error and still inspect the other packages.
+    return const [];
+  }
 }
 
 List<String> _stringList(Object? node) {

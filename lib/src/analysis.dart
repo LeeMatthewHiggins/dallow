@@ -114,7 +114,17 @@ Future<List<Finding>> analyze(
     allowUnresolved: allowUnresolved,
   );
 
-  final findings = [...await run.graphFindings(), ...run.sourceFindings()];
+  // Check the manifest before resolving the graph. A broken package cannot
+  // be scored reliably, but should not prevent analysis of its siblings.
+  final dependencies = run.dependencyFindings();
+  if (dependencies.any((f) => f.kind == CheckKind.unparseablePubspec)) {
+    return _applyRules(dependencies, settings.rules).toList();
+  }
+  final findings = [
+    ...await run.graphFindings(),
+    ...dependencies,
+    ...run.duplicationFindings(),
+  ];
   return run.finish(_applyRules(findings, settings.rules).toList(), ignores);
 }
 
@@ -190,14 +200,11 @@ class _AnalysisRun {
     return result.findings;
   }
 
-  /// Findings of the checks that read source files and `pubspec.yaml`
-  /// directly.
-  List<Finding> sourceFindings() => [
-    if (checks.contains(Check.dependencies))
-      ...const DependencyCheck().run(
-        root,
-        ignored: settings.ignoredDependencies,
-      ),
+  List<Finding> dependencyFindings() => checks.contains(Check.dependencies)
+      ? const DependencyCheck().run(root, ignored: settings.ignoredDependencies)
+      : const [];
+
+  List<Finding> duplicationFindings() => [
     if (checks.contains(Check.duplication))
       ...const DuplicationCheck().run(
         root,

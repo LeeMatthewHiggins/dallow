@@ -81,6 +81,10 @@ finding includes a numeric `score` and a string `grade`.
 The second command exits `1` for warnings or errors. Reports go to stdout
 and diagnostics to stderr. Only `--badge` and `--write-baseline` write files.
 
+If `analyze` or `deps` finds an invalid `pubspec.yaml`, it reports an
+`unparseable-pubspec` error and skips that package. Recursive scans continue
+with the remaining packages.
+
 ### Score badge
 
 ```sh
