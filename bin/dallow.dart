@@ -205,6 +205,7 @@ abstract class _CheckCommand extends Command<int> {
         : await analyze(
             root,
             checks: checks,
+            ignores: _ignores,
             allowUnresolved: _allowUnresolved,
             config: rootConfig.overriddenBy(
               maxCycleSize: overrides.maxCycleSize,
@@ -261,6 +262,13 @@ abstract class _CheckCommand extends Command<int> {
       throw _UsageError('No such directory: $root');
     }
     return root;
+  }
+
+  IgnoreMode get _ignores {
+    if (argResults!['write-baseline'] != null) return IgnoreMode.raw;
+    return argResults!['report-unused-ignores'] as bool
+        ? IgnoreMode.reportUnused
+        : IgnoreMode.apply;
   }
 
   bool get _allowUnresolved => argResults!['allow-unresolved'] as bool;
@@ -327,6 +335,7 @@ abstract class _CheckCommand extends Command<int> {
     );
     return analyzeWorkspace(
       root,
+      ignores: _ignores,
       checks: checks,
       maxCycleSize: overrides.maxCycleSize,
       minBlockSize: overrides.minBlockSize,
@@ -367,17 +376,9 @@ abstract class _CheckCommand extends Command<int> {
     return config.failOn ?? FailOn.error;
   }
 
-  /// Applies the PR-gate filters — inline `dallow-ignore` suppression, then
-  /// `--changed-since`, then `--baseline` — in sequence. All are pure keep/drop
-  /// predicates, so the survivor set is order-independent; suppression runs
-  /// *first*, against the raw findings, so an unused-ignore report reflects
-  /// directives that genuinely matched nothing rather than ones whose finding a
-  /// later filter had already dropped.
+  /// Inline directives are already applied in each package's own namespace.
   Future<List<Finding>> _applyGate(List<Finding> findings, String root) async {
     final filters = <FindingFilter>[];
-
-    final suppressions = const SuppressionScanner().scan(root);
-    filters.add(suppressions.apply);
 
     final changedSince = argResults!['changed-since'] as String?;
     if (changedSince != null) {
@@ -394,11 +395,16 @@ abstract class _CheckCommand extends Command<int> {
       filters.add(baselineFilter(Baseline.parse(file.readAsStringSync())));
     }
 
-    final gated = applyFilters(findings, filters);
-    if (argResults!['report-unused-ignores'] as bool) {
-      return [...gated, ...suppressions.unusedFindings];
+    if (_ignores != IgnoreMode.reportUnused) {
+      return applyFilters(findings, filters);
     }
-    return gated;
+    return [
+      ...applyFilters(
+        findings.where((f) => f.kind != CheckKind.unusedIgnore).toList(),
+        filters,
+      ),
+      ...findings.where((f) => f.kind == CheckKind.unusedIgnore),
+    ];
   }
 }
 

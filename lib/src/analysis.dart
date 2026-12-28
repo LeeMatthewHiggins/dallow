@@ -6,6 +6,7 @@ import 'package:dallow/src/checks/duplication_check.dart';
 import 'package:dallow/src/config/dallow_config.dart';
 import 'package:dallow/src/config/source_scope.dart';
 import 'package:dallow/src/finding.dart';
+import 'package:dallow/src/gate/suppression.dart';
 import 'package:dallow/src/graph/code_graph.dart';
 import 'package:dallow/src/workspace/package_discovery.dart';
 import 'package:path/path.dart' as p;
@@ -60,6 +61,18 @@ enum Check {
       this == Check.complexity;
 }
 
+/// How inline suppression comments affect the result of an analysis.
+enum IgnoreMode {
+  /// Keep the original findings for callers such as baseline writers.
+  raw,
+
+  /// Apply directives in each package before combining its results.
+  apply,
+
+  /// Also report directives which matched nothing.
+  reportUnused,
+}
+
 /// Runs the requested [checks] against the package rooted at [rootPath] — an
 /// absolute path, or one relative to the current directory — and returns the
 /// combined findings. The symbol graph is built at most once and
@@ -74,6 +87,7 @@ enum Check {
 Future<List<Finding>> analyze(
   String rootPath, {
   Set<Check> checks = Check.all,
+  IgnoreMode ignores = IgnoreMode.raw,
   int? maxCycleSize,
   int? minBlockSize,
   int? maxComplexity,
@@ -98,7 +112,8 @@ Future<List<Finding>> analyze(
   );
 
   final findings = [...await run.graphFindings(), ...run.sourceFindings()];
-  return run.withHealth(_applyRules(findings, settings.rules).toList());
+  final result = run.withHealth(_applyRules(findings, settings.rules).toList());
+  return run.applyIgnores(result, ignores);
 }
 
 /// One package's analysis: the requested checks, run under resolved settings.
@@ -117,6 +132,19 @@ class _AnalysisRun {
   final SourceScope scope;
 
   ComplexityResult? _complexity;
+  Iterable<String> _resolvedFiles = const [];
+
+  List<Finding> applyIgnores(List<Finding> findings, IgnoreMode mode) {
+    if (mode == IgnoreMode.raw) return findings;
+    final directives = const SuppressionScanner().scan(
+      root,
+      resolvedFiles: _resolvedFiles,
+    );
+    return [
+      ...directives.apply(findings),
+      if (mode == IgnoreMode.reportUnused) ...directives.unusedFindings,
+    ];
+  }
 
   /// Findings of the checks that need the resolved symbol graph, which is
   /// built once and only when one of them is requested.
@@ -124,6 +152,7 @@ class _AnalysisRun {
     if (!checks.any((c) => c.needsGraph)) return const [];
 
     final graph = await CodeGraph.build(root);
+    _resolvedFiles = graph.imports.keys;
     if (graph.resolutionProblems.isNotEmpty && !allowUnresolved) {
       throw UnresolvedSourceException(graph.resolutionProblems);
     }
@@ -235,6 +264,7 @@ Finding _unresolvedFinding(ResolutionProblem problem) => Finding(
 Future<List<Finding>> analyzeWorkspace(
   String root, {
   Set<Check> checks = Check.all,
+  IgnoreMode ignores = IgnoreMode.raw,
   int? maxCycleSize,
   int? minBlockSize,
   int? maxComplexity,
@@ -252,6 +282,7 @@ Future<List<Finding>> analyzeWorkspace(
     final findings = await analyze(
       packageRoot,
       checks: checks,
+      ignores: ignores,
       maxCycleSize: maxCycleSize,
       minBlockSize: minBlockSize,
       maxComplexity: maxComplexity,

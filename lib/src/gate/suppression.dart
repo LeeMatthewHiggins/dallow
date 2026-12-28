@@ -130,10 +130,16 @@ class SuppressionScanner {
 
   /// Parses every `dallow-ignore` directive under [rootPath]. [rootPath] may be
   /// a directory (the package) or a single `.dart` file.
-  Suppressions scan(String rootPath) {
+  /// [resolvedFiles] also covers members the analyzer included when a
+  /// workspace root was analysed as one directory.
+  Suppressions scan(
+    String rootPath, {
+    Iterable<String> resolvedFiles = const [],
+  }) {
     final sourceRoot = sourceRootOf(rootPath);
     final directives = <IgnoreDirective>[];
-    for (final path in dartFilesAt(rootPath)) {
+    final paths = {...dartFilesAt(rootPath), ...resolvedFiles}.toList()..sort();
+    for (final path in paths) {
       final relative = p.normalize(p.relative(path, from: sourceRoot));
       directives.addAll(_scanFile(path, relative));
     }
