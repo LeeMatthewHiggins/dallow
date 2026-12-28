@@ -18,7 +18,8 @@ const _skippedDirs = {
 /// Build and tooling directories are skipped, and the walk does not descend
 /// into nested packages — any subdirectory carrying its own `pubspec.yaml` is
 /// a separate package whose sources belong to it, not to [rootPath].
-List<String> listDartFiles(String rootPath) {
+/// [onLink] lets a caller detect incomplete coverage without following links.
+List<String> listDartFiles(String rootPath, {void Function(Link)? onLink}) {
   final root = Directory(rootPath);
   if (!root.existsSync()) return const [];
 
@@ -29,6 +30,8 @@ List<String> listDartFiles(String rootPath) {
     for (final entity in dir.listSync(followLinks: false)) {
       if (entity is File && entity.path.endsWith('.dart')) {
         files.add(entity.path);
+      } else if (entity is Link) {
+        onLink?.call(entity);
       } else if (entity is Directory && _inPackage(entity)) {
         stack.add(entity);
       }

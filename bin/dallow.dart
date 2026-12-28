@@ -12,6 +12,7 @@ Future<void> main(List<String> args) async {
           'Check Dart and Flutter packages and measure project health.',
         )
         ..addCommand(_AnalyzeCommand())
+        ..addCommand(_FixCommand())
         ..addCommand(_DeadCodeCommand())
         ..addCommand(_DepsCommand())
         ..addCommand(_CircularCommand())
@@ -552,6 +553,58 @@ abstract class _CheckCommand extends Command<int> {
       ),
       ...findings.where((f) => f.kind == CheckKind.unusedIgnore),
     ];
+  }
+}
+
+class _FixCommand extends Command<int> {
+  _FixCommand() {
+    argParser.addFlag(
+      'dry-run',
+      negatable: false,
+      help: 'Print a diff without writing files.',
+    );
+  }
+
+  @override
+  String get name => 'fix';
+
+  @override
+  String get description =>
+      'Remove unused dependencies and private declarations where safe.';
+
+  @override
+  String get invocation => 'dallow fix [path] [--dry-run]';
+
+  @override
+  Future<int> run() async {
+    final paths = argResults!.rest;
+    if (paths.length > 1) usageException('Expected one package path.');
+    try {
+      final plan = await planFixes(paths.firstOrNull ?? '.');
+      if (plan.isEmpty) {
+        stdout.writeln('Nothing to fix.');
+      } else if (argResults!['dry-run'] as bool) {
+        stdout.write(plan.diff);
+      } else if (plan.apply()) {
+        stdout.writeln(
+          'Applied fixes. Review the changes and run dart analyze.',
+        );
+      } else {
+        stderr.writeln('Files changed during analysis. Run dallow fix again.');
+        return _ExitCode.gateFailed;
+      }
+      return _ExitCode.success;
+    } on ConfigException catch (e) {
+      stderr.writeln(e.message);
+    } on FormatException catch (e) {
+      stderr.writeln(e.message);
+    } on FileSystemException catch (e) {
+      stderr.writeln(e);
+    } on SdkNotFoundException catch (e) {
+      stderr.writeln(e.message);
+      return _ExitCode.sdkNotFound;
+    }
+    return _ExitCode.usage;
   }
 }
 

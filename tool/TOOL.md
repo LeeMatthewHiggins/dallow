@@ -30,6 +30,7 @@ dallow and analyzer versions in the binary.
 | Command | What it checks |
 | --- | --- |
 | `analyze` | All enabled checks and the overall health score |
+| `fix` | Preview or apply safe edits to simple dependencies and private declarations in one package |
 | `dead-code` | Unreachable symbols, members and whole files |
 | `deps` | Unused, missing or misplaced dependencies |
 | `circular` | Import and export cycles |
@@ -105,7 +106,12 @@ file into one `unused-file` warning. Configure this kind separately under
 `rules`.
 
 The second command exits `1` for warnings or errors. Reports go to stdout
-and diagnostics to stderr. Only `--badge` and `--write-baseline` write files.
+and diagnostics to stderr. The check commands write files only with
+`--badge` or `--write-baseline`.
+
+Preview changes with `fix . --dry-run`. Review dependencies used by tools
+or assets before applying with `fix .`. Run `pub get`, analysis and tests
+after applying the changes.
 
 If `analyze` or `deps` finds an invalid `pubspec.yaml`, it reports an
 `unparseable-pubspec` error and skips that package. Recursive scans continue
@@ -147,8 +153,8 @@ README and add this Markdown.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Nothing reached the failure threshold, or the baseline was written |
-| `1` | Findings at or above `--fail-on` or duplication above `--threshold` |
+| `0` | The command completed and any gates passed |
+| `1` | A gate failed or files changed during `fix` |
 | `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
 | `69` | No Dart SDK found at runtime |
 | `70` | Unexpected analysis failure. See stderr for the path and error |

@@ -94,7 +94,7 @@ class Finding {
     this.health,
     this.weight = 1,
     this.duplicateTokens,
-    this.groupedSymbols = 0,
+    this.groupedFindings = const [],
   }) : assert(
          health == null || kind == CheckKind.projectHealth,
          'Only project-health findings carry a score.',
@@ -131,7 +131,9 @@ class Finding {
   final int? duplicateTokens;
 
   /// Top-level declarations represented by an unused-file finding.
-  final int groupedSymbols;
+  final List<Finding> groupedFindings;
+
+  int get groupedSymbols => groupedFindings.length;
 
   /// Returns a copy of this finding attributed to [package].
   Finding withPackage(String package) => _copy(package: package);
@@ -150,7 +152,7 @@ class Finding {
     health: health,
     weight: weight,
     duplicateTokens: duplicateTokens,
-    groupedSymbols: groupedSymbols,
+    groupedFindings: groupedFindings,
   );
 
   Map<String, Object?> toJson() => {

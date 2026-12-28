@@ -25,6 +25,7 @@ checks and scoring work.
 
 ```sh
 dallow analyze [path]      # every check (default path: current directory)
+dallow fix [path] --dry-run # preview fixes without changing files
 dallow dead-code [path]    # unreachable symbols and members
 dallow deps [path]         # pubspec.yaml against actual imports
 dallow circular [path]     # import cycles
@@ -128,6 +129,11 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 | `unused-ignore` | A `dallow-ignore` comment that suppressed nothing | Delete the comment |
 
 ## Acting on dead code
+
+Preview `dallow fix . --dry-run` before applying `dallow fix .`. It handles
+simple unused dependencies and unreferenced private functions, methods
+and constants in one package. Check tool and asset dependencies before
+applying. Run `pub get`, analysis and tests after edits.
 
 Verify findings before deleting code.
 
@@ -248,8 +254,8 @@ Use it only for a reviewed exception.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Nothing at or above `--fail-on` |
-| `1` | Findings at or above `--fail-on` or duplication above `--threshold` |
+| `0` | The command completed and any gates passed |
+| `1` | A gate failed or files changed during `fix` |
 | `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
 | `69` | No Dart SDK found |
 | `70` | Unexpected analysis failure. See stderr for the path and error |
