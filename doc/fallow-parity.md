@@ -18,7 +18,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Circular imports | Partial | No package-level cycles in a workspace |
 | Duplication | Partial | One normalisation mode, no percentage gate |
 | Configuration file | Partial | No `extends` or `init` |
-| Complexity and health | Partial | No cognitive complexity, churn analysis or minimum score gate |
+| Complexity and health | Partial | No cognitive complexity or minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
 | Output formats | Partial | No compact or PR-comment formats |
@@ -120,7 +120,8 @@ and Flutter projects with the default settings.
 | `long-file`, unit-size limit | None | No |
 | Health score 0–100 with letter grade | [Score and grade](../README.md#health-score) based on complexity and finding density | Partial |
 | Maintainability index, per-file scores | None | No |
-| Hotspots from git churn, change coupling | None | No |
+| Hotspots from Git churn | [`complexity --hotspots`](../README.md#hotspots) with `--since`, `--min-commits` and `--top` | Yes |
+| Change coupling | None | No |
 | Refactoring targets | None | No |
 | Ownership and bus factor | None | No |
 | Snapshots and trend (`--save-snapshot`, `--trend`) | None | No |
@@ -250,8 +251,7 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 4. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
    unused private top-level symbols, with `--dry-run` for review.
 5. **Additional architecture presets** for other directory layouts.
-6. **Cognitive complexity and hotspots.** Churn multiplied by complexity is
-   fallow's most actionable health output.
+6. **Cognitive complexity.** Measure the effort needed to follow a function.
 7. **Editor and agent integrations.** An `analysis_server_plugin` would
     surface findings in Dart IDEs. An MCP server could complement the
     existing coding agent skill.

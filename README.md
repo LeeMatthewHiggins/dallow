@@ -87,7 +87,7 @@ dallow complexity            # Measure complexity and score it in isolation
 
 ### Options
 
-Run `dallow analyze --help` for the full command help. Flags take precedence
+Run `dallow <command> --help` for command-specific help. Flags take precedence
 over `dallow.yaml`.
 
 | Flag | Effect | Default |
@@ -99,6 +99,10 @@ over `dallow.yaml`.
 | `--changed-workspaces <ref>` | Check packages with files changed since a Git ref | All |
 | `-c, --config <file>` | Use one settings file for all packages | `dallow.yaml` |
 | `--fail-on` | Exit `1` at or above `error`, `warning` or `info`, or choose `never` | `error` |
+| `--hotspots` | Rank files by [change frequency and complexity](#hotspots) with `complexity` | Off |
+| `--since <date>` | Start of the hotspot window, using a Git date | 6 months ago |
+| `--min-commits <count>` | Minimum commits per hotspot | 1 |
+| `--top <count>` | Maximum number of hotspots | 10 |
 | `--max-complexity` | Report functions above this limit (minimum 1) | 10 |
 | `--min-block-size` | Minimum repeated block size in tokens (minimum 4) | 50 |
 | `--max-cycle-size` | Skip cycles larger than this many files (minimum 2) | Unlimited |
@@ -109,6 +113,27 @@ over `dallow.yaml`.
 | `--write-baseline <file>` | Save current findings and exit `0` | Off |
 | `--report-unused-ignores` | Report unused `dallow-ignore` comments | Off |
 | `--allow-unresolved` | Warn about unresolved source and continue | Off |
+
+### Hotspots
+
+Use `complexity --hotspots` to see which complex files change most often.
+The default report lists up to 10 files from the last six months.
+
+```sh
+dallow complexity . --hotspots
+dallow complexity . --hotspots --since '90 days ago' --min-commits 3 --top 5 --format json
+```
+
+Each file's score is its commit count times the sum of its current
+cyclomatic complexities, including functions below the warning threshold.
+Ties sort by file path. The ranking uses the available Git history for
+each current path, so fetch the full window in CI. It honours source
+exclusions and workspace selection. Finding filters, the health score
+and the exit threshold are independent of this ranking.
+
+The console and Markdown reports include a Hotspots section. JSON adds a
+`hotspots` array of objects with `file`, `commits`, `complexity` and `score`.
+Use positive counts. Outside a Git work tree, dallow exits `64`.
 
 ### Reports
 

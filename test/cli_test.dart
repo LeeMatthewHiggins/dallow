@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dallow/dallow.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -57,6 +58,77 @@ void main() {
 
   File file(String name) =>
       File(p.join(root.path, name))..createSync(recursive: true);
+
+  test(
+    'hotspots rank whole files, break ties by path and respect limits',
+    () async {
+      await initRepository();
+      file('app/pubspec.yaml').writeAsStringSync('name: app');
+      final active = file('app/lib/changing file.dart')
+        ..writeAsStringSync('void one() {}');
+      file('app/lib/b.dart').writeAsStringSync('bool b(bool a) => a ? a : !a;');
+      file('app/lib/a.dart').writeAsStringSync('bool a(bool b) => b ? b : !b;');
+      file('app/lib/ignore.g.dart').writeAsStringSync(
+        'void a() {} void b() {} void c() {} void d() {} void e() {}',
+      );
+      await commit('base');
+      active.writeAsStringSync('void one() {} void two() {}');
+      await commit('update');
+
+      final result = await run('complexity', [
+        '--hotspots',
+        '--top',
+        '2',
+        '--since',
+        '2000-01-01',
+        '-r',
+      ]);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      final report =
+          jsonDecode(result.stdout as String) as Map<String, Object?>;
+      expect(report['hotspots'], [
+        {
+          'file': 'app/lib/changing file.dart',
+          'commits': 2,
+          'complexity': 2,
+          'score': 4,
+        },
+        {'file': 'app/lib/a.dart', 'commits': 1, 'complexity': 2, 'score': 2},
+      ]);
+      expect(report['findings'], hasLength(1));
+
+      final package = p.join(root.path, 'app');
+      final hotspots = await Hotspots.fromGit(package, minCommits: 2);
+      await analyze(package, checks: {Check.complexity}, hotspots: hotspots);
+      expect(hotspots.ranked.single.file, 'lib/changing file.dart');
+      final future = await Hotspots.fromGit(package, since: '2099-01-01');
+      await analyze(package, checks: {Check.complexity}, hotspots: future);
+      expect(future.ranked, isEmpty);
+    },
+  );
+
+  test('hotspots give a clear error outside a repository', () async {
+    final result = await run('complexity', ['--hotspots']);
+    expect(result.exitCode, 64);
+    expect(result.stderr, contains('Git work tree'));
+    expect(result.stderr, contains(root.path));
+    expect(result.stderr, isNot(contains('Unhandled exception')));
+  });
+
+  test('hotspot arguments are validated before analysis', () async {
+    for (final flags in [
+      ['--hotspots', '--top', '0'],
+      ['--hotspots', '--min-commits', '-1'],
+      ['--since', 'yesterday'],
+    ]) {
+      final result = await run('complexity', flags);
+      expect(result.exitCode, 64);
+      expect(
+        result.stderr,
+        contains(flags.firstWhere((s) => s != '--hotspots')),
+      );
+    }
+  });
 
   test('an empty workspace filter lists available packages', () async {
     file('one/pubspec.yaml').writeAsStringSync('name: first');

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dallow/src/checks/hotspots.dart';
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/report/code_climate_reporter.dart';
 import 'package:dallow/src/report/github_annotations_reporter.dart';
@@ -16,16 +17,26 @@ enum ReportFormat {
 
   /// Value accepted by the CLI's `--format` option.
   String get flag => this == githubAnnotations ? 'github-annotations' : name;
+
+  bool get supportsHotspots => const {console, json, markdown}.contains(this);
 }
 
 /// Renders findings in the requested [ReportFormat].
 abstract class Reporter {
-  factory Reporter(ReportFormat format) {
+  factory Reporter(ReportFormat format, {List<Hotspot>? hotspots}) {
+    if (hotspots != null) {
+      if (!format.supportsHotspots) {
+        throw ArgumentError('Unsupported hotspot format: ${format.flag}');
+      }
+      return format == ReportFormat.json
+          ? _JsonReporter(hotspots)
+          : _HotspotReporter(format, hotspots);
+    }
     switch (format) {
       case ReportFormat.console:
         return const _ConsoleReporter();
       case ReportFormat.json:
-        return const _JsonReporter();
+        return const _JsonReporter(null);
       case ReportFormat.markdown:
         return const _MarkdownReporter();
       case ReportFormat.sarif:
@@ -77,7 +88,9 @@ class _ConsoleReporter implements Reporter {
 }
 
 class _JsonReporter implements Reporter {
-  const _JsonReporter();
+  const _JsonReporter(this.hotspots);
+
+  final List<Hotspot>? hotspots;
 
   @override
   String render(List<Finding> findings) {
@@ -90,7 +103,46 @@ class _JsonReporter implements Reporter {
         'info': counts[Severity.info],
       },
       'findings': findings.map((f) => f.toJson()).toList(),
+      if (hotspots != null) 'hotspots': hotspots,
     });
+  }
+}
+
+class _HotspotReporter implements Reporter {
+  const _HotspotReporter(this.format, this.rows);
+
+  final ReportFormat format;
+  final List<Hotspot> rows;
+
+  @override
+  String render(List<Finding> findings) {
+    final report = Reporter(format).render(findings);
+    final markdown = format == ReportFormat.markdown;
+    final buffer = StringBuffer(report.trimRight())
+      ..writeln()
+      ..writeln()
+      ..writeln(markdown ? '## Hotspots' : 'Hotspots');
+    if (rows.isEmpty) {
+      buffer.write('No files matched the history and complexity filters.');
+      return buffer.toString();
+    }
+    if (markdown) {
+      buffer
+        ..writeln()
+        ..writeln('| File | Commits | Complexity | Score |')
+        ..writeln('| --- | ---: | ---: | ---: |');
+    }
+    for (final row in rows) {
+      final file = row.file.replaceAll('\n', r'\n').replaceAll('\r', r'\r');
+      buffer.writeln(
+        markdown
+            ? '| `${file.replaceAll('|', r'\|')}` | ${row.commits} | '
+                  '${row.complexity} | ${row.score} |'
+            : '${row.score}  $file  '
+                  '(${row.commits} commits × ${row.complexity} complexity)',
+      );
+    }
+    return buffer.toString().trimRight();
   }
 }
 

@@ -13,6 +13,7 @@ export 'src/checks/complexity_check.dart'
     show defaultMaxComplexity, minComplexityThreshold;
 export 'src/checks/duplication_check.dart'
     show defaultDuplicateBlockSize, minDuplicateBlockSize;
+export 'src/checks/hotspots.dart';
 export 'src/config/dallow_config.dart';
 export 'src/config/localization_output.dart';
 export 'src/config/source_scope.dart';

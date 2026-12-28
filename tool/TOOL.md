@@ -55,6 +55,10 @@ dallow and analyzer versions in the binary.
 | `-c, --config` | Use the given settings file for every package | `dallow.yaml` |
 | `--include-tests` | Scan test directories for duplication | off |
 | `--include-generated` | Include generated files in reports and scores | off |
+| `--hotspots` | Rank files by commits times complexity with `complexity` | off |
+| `--since` | Git date for hotspot history | 6 months ago |
+| `--min-commits` | Minimum commits per hotspot | 1 |
+| `--top` | Maximum number of hotspots | 10 |
 | `--max-complexity` | Report functions above this cyclomatic complexity | `10` |
 | `--allow-unresolved` | Continue with warnings for unresolved source | off |
 | `--report-unused-ignores` | Report `dallow-ignore` comments that suppressed nothing | off |
@@ -108,6 +112,10 @@ The dependency check warns about unused dev dependencies
 (`unused-dev-dependency`) and regular dependencies used only outside
 `lib/` and `bin/` (`test-only-dependency`). Set their severity under
 `rules`. Use `dependencies.ignore` for extra tools used without imports.
+
+Use `complexity . --hotspots` in a Git checkout to prioritise frequently
+changed, complex files. Choose console, Markdown or JSON. The JSON
+`hotspots` array is separate from the findings and never affects the gate.
 
 ### Score badge
 
