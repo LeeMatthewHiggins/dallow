@@ -38,6 +38,8 @@ circular:
   max-cycle-size: 12
 duplication:
   min-block-size: 80
+  min-lines: 5
+  threshold: 3.5
   include-tests: true
   exclude:
     - tool/**
@@ -57,6 +59,8 @@ complexity:
       expect(config.ignoredDependencies, {'build_runner'});
       expect(config.maxCycleSize, 12);
       expect(config.minBlockSize, 80);
+      expect(config.minLines, 5);
+      expect(config.duplicationThreshold, 3.5);
       expect(config.duplicationExclude, ['tool/**']);
       expect(config.duplicationIncludesTests, isTrue);
       expect(config.maxComplexity, 15);
@@ -97,6 +101,10 @@ complexity:
 
     test('rejects a threshold below its minimum', () {
       rejects('complexity:\n  max-complexity: 0', 'must be at least 1');
+      rejects('duplication:\n  min-lines: 0', 'must be at least 1');
+      for (final value in ['-1', '101', '.nan', '3%']) {
+        rejects('duplication:\n  threshold: $value', 'percentage');
+      }
     });
 
     test('rejects a value of the wrong type', () {

@@ -12,6 +12,32 @@ const minDuplicateBlockSize = 4;
 /// Default token block size for duplicate code detection.
 const defaultDuplicateBlockSize = 50;
 
+/// Minimum number of source lines spanned by each duplicate.
+const defaultDuplicateLines = 1;
+
+/// Token coverage across one or more packages, before report filters.
+///
+/// Pass a fresh instance to each analysis. A token covered by several
+/// repeated blocks counts only once, even for overlapping matches.
+class DuplicationStats {
+  static const maxPercent = 100;
+
+  int _scanned = 0;
+  int _duplicated = 0;
+
+  int get scannedTokens => _scanned;
+  int get duplicatedTokens => _duplicated;
+  double get percent => _scanned == 0 ? 0 : maxPercent * _duplicated / _scanned;
+
+  void _record(List<_LexToken> tokens, Uint8List covered) {
+    for (var i = 0; i < tokens.length; i++) {
+      if (tokens[i].line < 0) continue; // File and declaration boundaries.
+      _scanned++;
+      _duplicated += covered[i];
+    }
+  }
+}
+
 /// Detects repeated lexical token sequences across Dart source files.
 ///
 /// The check intentionally stays lexical: identifiers and literals are
@@ -25,13 +51,23 @@ class DuplicationCheck {
   List<Finding> run(
     String rootPath, {
     int? minBlockSize,
+    int? minLines,
+    DuplicationStats? stats,
     bool Function(String relativePath)? include,
   }) {
     final blockSize = minBlockSize ?? defaultDuplicateBlockSize;
     final tokens = _tokensUnder(rootPath, include);
-    if (tokens.length < blockSize * 2) return const [];
-
-    return _repeatedBlocks(tokens, blockSize)..sort(compareFindingsByLocation);
+    final covered = Uint8List(tokens.length);
+    final findings = tokens.length < blockSize * 2
+        ? <Finding>[]
+        : _repeatedBlocks(
+            tokens,
+            blockSize,
+            minLines ?? defaultDuplicateLines,
+            covered,
+          );
+    stats?._record(tokens, covered);
+    return findings..sort(compareFindingsByLocation);
   }
 
   /// The normalised tokens of every included file, each file closed by a
@@ -54,13 +90,17 @@ class DuplicationCheck {
 
   /// One finding per repeated block, longest first, so a block already
   /// reported is not reported again as a shorter block inside it.
-  List<Finding> _repeatedBlocks(List<_LexToken> tokens, int blockSize) {
+  List<Finding> _repeatedBlocks(
+    List<_LexToken> tokens,
+    int blockSize,
+    int minLines,
+    Uint8List covered,
+  ) {
     final index = _SuffixIndex(tokens);
     final candidates = index.candidates(blockSize)
       ..sort((a, b) => b.length.compareTo(a.length));
 
     final findings = <Finding>[];
-    final covered = Uint8List(tokens.length);
     final seen = <int>{};
     for (final candidate in candidates) {
       if (covered[candidate.start] == 1 || covered[candidate.other] == 1) {
@@ -69,7 +109,12 @@ class DuplicationCheck {
       final matches = index.matchesOf(candidate);
       if (!seen.add(matches.key)) continue;
 
-      final occurrences = _occurrences(tokens, matches, candidate.length);
+      final occurrences = _occurrences(
+        tokens,
+        matches,
+        candidate.length,
+        minLines,
+      );
       if (occurrences.length < 2) continue;
 
       for (final occurrence in occurrences) {
@@ -107,11 +152,14 @@ class DuplicationCheck {
     List<_LexToken> tokens,
     _Matches matches,
     int length,
+    int minLines,
   ) {
     final occurrences = <_Occurrence>[];
 
     for (final suffix in matches.starts) {
       final token = tokens[suffix];
+      final end = tokens[suffix + length - 1];
+      if (end.endLine - token.line + 1 < minLines) continue;
       final occurrence = _Occurrence(suffix, token.file, token.line);
       if (_overlapsKept(occurrence, occurrences, length)) continue;
       occurrences.add(occurrence);
@@ -166,8 +214,8 @@ class DuplicationCheck {
           _LexToken(
             '<decl:$relativePath:${token.offset}>',
             relativePath,
-            parsed.lineInfo.getLocation(token.offset).lineNumber,
-            token.offset,
+            -1,
+            -1,
           ),
         );
       }
@@ -176,7 +224,7 @@ class DuplicationCheck {
           _normalise(token),
           relativePath,
           parsed.lineInfo.getLocation(token.offset).lineNumber,
-          token.offset,
+          parsed.lineInfo.getLocation(token.end).lineNumber,
         ),
       );
       token = token.next;
@@ -357,12 +405,12 @@ class _Matches {
 }
 
 class _LexToken {
-  const _LexToken(this.normalised, this.file, this.line, this.offset);
+  const _LexToken(this.normalised, this.file, this.line, this.endLine);
 
   final String normalised;
   final String file;
   final int line;
-  final int offset;
+  final int endLine;
 }
 
 class _Candidate {

@@ -89,6 +89,8 @@ class DallowConfig {
     this.ignoredDependencies = const {},
     this.maxCycleSize,
     this.minBlockSize,
+    this.minLines,
+    this.duplicationThreshold,
     this.duplicationExclude = const [],
     this.duplicationIncludesTests = false,
     this.maxComplexity,
@@ -163,6 +165,8 @@ class DallowConfig {
 
   final int? maxCycleSize;
   final int? minBlockSize;
+  final int? minLines;
+  final double? duplicationThreshold;
 
   /// Globs of files left out of duplicate detection only.
   final List<String> duplicationExclude;
@@ -179,6 +183,7 @@ class DallowConfig {
   DallowConfig overriddenBy({
     int? maxCycleSize,
     int? minBlockSize,
+    int? minLines,
     int? maxComplexity,
     bool? reportGenerated,
     bool? duplicationIncludesTests,
@@ -195,6 +200,8 @@ class DallowConfig {
     ignoredDependencies: ignoredDependencies,
     maxCycleSize: maxCycleSize ?? this.maxCycleSize,
     minBlockSize: minBlockSize ?? this.minBlockSize,
+    minLines: minLines ?? this.minLines,
+    duplicationThreshold: duplicationThreshold,
     duplicationExclude: duplicationExclude,
     duplicationIncludesTests:
         duplicationIncludesTests ?? this.duplicationIncludesTests,
@@ -223,6 +230,8 @@ abstract final class _Keys {
   static const maxCycleSize = 'max-cycle-size';
   static const duplication = 'duplication';
   static const minBlockSize = 'min-block-size';
+  static const minLines = 'min-lines';
+  static const threshold = 'threshold';
   static const includeTests = 'include-tests';
   static const complexity = 'complexity';
   static const maxComplexity = 'max-complexity';
@@ -269,6 +278,8 @@ class _ConfigParser {
     final circular = _subsection(root, _Keys.circular, {_Keys.maxCycleSize});
     final duplication = _subsection(root, _Keys.duplication, {
       _Keys.minBlockSize,
+      _Keys.minLines,
+      _Keys.threshold,
       _Keys.exclude,
       _Keys.includeTests,
     });
@@ -294,6 +305,8 @@ class _ConfigParser {
         min: minDuplicateBlockSize,
       ),
       duplicationExclude: _globs(duplication, _Keys.exclude),
+      minLines: _int(duplication, _Keys.minLines, min: defaultDuplicateLines),
+      duplicationThreshold: _percentage(duplication, _Keys.threshold),
       duplicationIncludesTests: _bool(duplication, _Keys.includeTests) ?? false,
       maxComplexity: _int(
         complexity,
@@ -449,6 +462,15 @@ class _ConfigParser {
     final value = map[key];
     if (value == null || value is bool) return value as bool?;
     throw _error("'$key' must be true or false.");
+  }
+
+  double? _percentage(YamlMap map, String key) {
+    final value = map[key];
+    if (value == null) return null;
+    if (value is num && value >= 0 && value <= DuplicationStats.maxPercent) {
+      return value.toDouble();
+    }
+    throw _error("'$key' must be a percentage from 0 to 100.");
   }
 
   int? _int(YamlMap map, String key, {required int min}) {

@@ -42,6 +42,7 @@ Future<void> main(List<String> args) async {
 
 abstract final class _ExitCode {
   static const success = 0;
+  static const gateFailed = 1;
   static const usage = 64;
   static const sdkNotFound = 69;
   static const internalError = 70;
@@ -61,6 +62,7 @@ class _Overrides {
   const _Overrides({
     required this.maxCycleSize,
     required this.minBlockSize,
+    required this.minLines,
     required this.maxComplexity,
     required this.reportGenerated,
     required this.duplicationIncludesTests,
@@ -68,6 +70,7 @@ class _Overrides {
 
   final int? maxCycleSize;
   final int? minBlockSize;
+  final int? minLines;
   final int? maxComplexity;
   final bool? reportGenerated;
   final bool? duplicationIncludesTests;
@@ -134,6 +137,18 @@ abstract class _CheckCommand extends Command<int> {
         help:
             'Minimum repeated block size in tokens '
             '(default $defaultDuplicateBlockSize).',
+      )
+      ..addOption(
+        'min-lines',
+        valueHelp: 'lines',
+        help: 'Minimum line span of each repeated block (default 1).',
+      )
+      ..addOption(
+        'threshold',
+        valueHelp: 'percent',
+        help:
+            'Exit 1 if duplication exceeds this percentage (0–100), '
+            'even with --fail-on never.',
       )
       ..addOption(
         'max-complexity',
@@ -252,23 +267,31 @@ abstract class _CheckCommand extends Command<int> {
     final explicitConfig = _explicitConfig();
     final rootConfig = explicitConfig ?? DallowConfig.forPackage(root);
     final overrides = _overrides();
-    if (this is _BoundariesCommand &&
-        !_recursive &&
-        rootConfig.boundaries == null) {
-      throw _UsageError('Configure boundaries in dallow.yaml first.');
-    }
+    _validateBoundaries(rootConfig);
+    final limit = _duplicationThreshold(rootConfig);
+    final duplication = checks.contains(Check.duplication)
+        ? DuplicationStats()
+        : null;
 
     final findings = _recursive
-        ? await _analyzeWorkspace(root, explicitConfig, overrides, hotspots)
+        ? await _analyzeWorkspace(
+            root,
+            explicitConfig,
+            overrides,
+            hotspots,
+            duplication,
+          )
         : await analyze(
             root,
             checks: checks,
             ignores: _ignores,
             hotspots: hotspots,
             allowUnresolved: _allowUnresolved,
+            duplicationStats: duplication,
             config: rootConfig.overriddenBy(
               maxCycleSize: overrides.maxCycleSize,
               minBlockSize: overrides.minBlockSize,
+              minLines: overrides.minLines,
               maxComplexity: overrides.maxComplexity,
               reportGenerated: overrides.reportGenerated,
               duplicationIncludesTests: overrides.duplicationIncludesTests,
@@ -287,8 +310,50 @@ abstract class _CheckCommand extends Command<int> {
         !findings.any((f) => f.kind == CheckKind.unparseablePubspec)) {
       _writeBadge(badgeFile, findings);
     }
-    stdout.writeln(Reporter(format, hotspots: hotspots?.ranked).render(gated));
+    stdout.writeln(
+      Reporter(
+        format,
+        hotspots: hotspots?.ranked,
+        duplication: duplication,
+      ).render(gated),
+    );
+    return _gateResult(gated, rootConfig, duplication, limit);
+  }
+
+  void _validateBoundaries(DallowConfig rootConfig) {
+    if (this is _BoundariesCommand &&
+        !_recursive &&
+        rootConfig.boundaries == null) {
+      throw _UsageError('Configure boundaries in dallow.yaml first.');
+    }
+  }
+
+  int _gateResult(
+    List<Finding> gated,
+    DallowConfig rootConfig,
+    DuplicationStats? duplication,
+    double? limit,
+  ) {
+    if (duplication != null && limit != null && duplication.percent > limit) {
+      return _fail(
+        'Duplication (${duplication.percent}%) exceeds the $limit% threshold.',
+        _ExitCode.gateFailed,
+      );
+    }
     return exitCodeFor(gated, failOn: _failOn(rootConfig));
+  }
+
+  double? _duplicationThreshold(DallowConfig config) {
+    final raw = argResults!['threshold'] as String?;
+    if (raw == null) return config.duplicationThreshold;
+    if (!checks.contains(Check.duplication)) {
+      throw _UsageError('Use --threshold with analyze or duplication.');
+    }
+    final limit = double.tryParse(raw);
+    if (limit != null && limit >= 0 && limit <= DuplicationStats.maxPercent) {
+      return limit;
+    }
+    throw _UsageError('--threshold must be a percentage from 0 to 100.');
   }
 
   void _writeBadge(File file, List<Finding> findings) {
@@ -339,6 +404,7 @@ abstract class _CheckCommand extends Command<int> {
       minimum: minDuplicateBlockSize,
       belowMinimum: 'smaller matches are too noisy to gate reliably',
     ),
+    minLines: _threshold('min-lines', minimum: defaultDuplicateLines),
     maxComplexity: _threshold(
       'max-complexity',
       minimum: minComplexityThreshold,
@@ -371,6 +437,7 @@ abstract class _CheckCommand extends Command<int> {
     DallowConfig? explicitConfig,
     _Overrides overrides,
     Hotspots? hotspots,
+    DuplicationStats? duplication,
   ) async {
     var discovery = discoverWorkspace(root);
     if (discovery.packageRoots.isEmpty) {
@@ -404,6 +471,8 @@ abstract class _CheckCommand extends Command<int> {
       checks: checks,
       maxCycleSize: overrides.maxCycleSize,
       minBlockSize: overrides.minBlockSize,
+      minLines: overrides.minLines,
+      duplicationStats: duplication,
       maxComplexity: overrides.maxComplexity,
       allowUnresolved: _allowUnresolved,
       reportGenerated: overrides.reportGenerated,

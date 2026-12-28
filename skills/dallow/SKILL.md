@@ -178,6 +178,8 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 | `--top` | Maximum hotspots to show (default 10) |
 | `--max-complexity` | Complexity limit (default 10) |
 | `--min-block-size` | Minimum duplicated block, in tokens (default 50) |
+| `--min-lines` | Minimum line span for each copy (default 1) |
+| `--threshold` | Fail when `summary.duplicationPercent` exceeds this limit (0–100), even with `--fail-on never` |
 | `--max-cycle-size` | Skip cycles larger than this many files |
 | `--include-tests` | Scan test directories for duplication too |
 | `--include-generated` | Report findings in generated code too |
@@ -205,6 +207,8 @@ dependencies:
   ignore: [build_runner]
 duplication:
   min-block-size: 50
+  min-lines: 5
+  threshold: 3
   exclude: [lib/data/**]
 complexity:
   max-complexity: 15
@@ -243,7 +247,7 @@ Use it only for a reviewed exception.
 | Code | Meaning |
 | --- | --- |
 | `0` | Nothing at or above `--fail-on` |
-| `1` | Findings at or above `--fail-on` |
+| `1` | Findings at or above `--fail-on` or duplication above `--threshold` |
 | `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
 | `69` | No Dart SDK found |
 | `70` | Unexpected analysis failure. See stderr for the path and error |

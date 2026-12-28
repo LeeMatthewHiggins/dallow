@@ -61,7 +61,8 @@ diff -u dallow.svg build/dallow.svg
 
 - `--badge` writes a file alongside the usual report. The normal exit
   policy still applies, including exit `1` if findings reach the threshold.
-  `--fail-on never` lets you generate a badge regardless of findings.
+  `--fail-on never` ignores severity. A [duplication limit](#limit-duplication)
+  can still fail the run.
 - The path is relative to the working directory. dallow creates missing
   directories and replaces an existing SVG at that path.
 - Use `analyze` on one package per badge. For example, run
@@ -105,6 +106,8 @@ over `dallow.yaml`.
 | `--top <count>` | Maximum number of hotspots | 10 |
 | `--max-complexity` | Report functions above this limit (minimum 1) | 10 |
 | `--min-block-size` | Minimum repeated block size in tokens (minimum 4) | 50 |
+| `--min-lines` | Minimum number of lines each copy must span | 1 |
+| `--threshold <percent>` | Exit `1` above this duplication percentage (0–100) | Off |
 | `--max-cycle-size` | Skip cycles larger than this many files (minimum 2) | Unlimited |
 | `--include-tests` | Check test directories for duplication | Off |
 | `--include-generated` | Include [generated code](#generated-code) in findings and scores | Off |
@@ -199,7 +202,7 @@ quality:
 | Code | Meaning |
 | --- | --- |
 | `0` | No finding reached the threshold, or a baseline was written |
-| `1` | At least one finding reached the threshold |
+| `1` | A finding reached the severity threshold or duplication exceeded its limit |
 | `64` | Invalid command, path, configuration, Git ref or baseline, or a badge write failed |
 | `69` | No Dart SDK found. Put `dart` on `PATH` or set `DART_SDK` to the SDK root |
 | `70` | Unexpected analysis failure. See stderr for the path and error |
@@ -260,6 +263,25 @@ Make sure CI fetches the base ref and enough history to find its common
 ancestor with `HEAD`. dallow uses `git diff origin/main...HEAD`, so it
 includes existing findings in changed files. Package-wide findings and
 those in `pubspec.yaml` always pass this filter.
+
+### Limit duplication
+
+To fail only when more than 3% of scanned tokens appear in repeated
+blocks of at least 50 tokens and five lines, run
+
+```sh
+dallow duplication . --min-lines 5 --threshold 3 --fail-on never
+```
+
+`duplication` and `analyze` show the percentage in the console summary.
+JSON includes `summary.duplicationPercent`, `duplicatedTokens` and
+`scannedTokens`. Each copy must meet both minimums. Overlapping tokens
+count once. Directives and excluded files contribute no tokens.
+
+The gate compares the unrounded percentage before report filters, even
+with `--fail-on never`. A recursive run uses the workspace root's limit
+and combines token counts across packages. Copies are matched within
+each package.
 
 ### Accept a known backlog
 
@@ -330,6 +352,8 @@ circular:
   max-cycle-size: 20
 duplication:
   min-block-size: 50
+  min-lines: 5
+  threshold: 3.5
   include-tests: false
   exclude: [lib/data/**]
 complexity:

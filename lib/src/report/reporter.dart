@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dallow/src/checks/duplication_check.dart';
 import 'package:dallow/src/checks/hotspots.dart';
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/report/code_climate_reporter.dart';
@@ -23,20 +24,24 @@ enum ReportFormat {
 
 /// Renders findings in the requested [ReportFormat].
 abstract class Reporter {
-  factory Reporter(ReportFormat format, {List<Hotspot>? hotspots}) {
+  factory Reporter(
+    ReportFormat format, {
+    List<Hotspot>? hotspots,
+    DuplicationStats? duplication,
+  }) {
     if (hotspots != null) {
       if (!format.supportsHotspots) {
         throw ArgumentError('Unsupported hotspot format: ${format.flag}');
       }
       return format == ReportFormat.json
-          ? _JsonReporter(hotspots)
+          ? _JsonReporter(duplication, hotspots)
           : _HotspotReporter(format, hotspots);
     }
     switch (format) {
       case ReportFormat.console:
-        return const _ConsoleReporter();
+        return _ConsoleReporter(duplication);
       case ReportFormat.json:
-        return const _JsonReporter(null);
+        return _JsonReporter(duplication);
       case ReportFormat.markdown:
         return const _MarkdownReporter();
       case ReportFormat.sarif:
@@ -61,11 +66,13 @@ class _ExternalReporter implements Reporter {
 }
 
 class _ConsoleReporter implements Reporter {
-  const _ConsoleReporter();
+  const _ConsoleReporter(this.duplication);
+
+  final DuplicationStats? duplication;
 
   @override
   String render(List<Finding> findings) {
-    if (findings.isEmpty) return 'No findings. Clean.';
+    if (findings.isEmpty && duplication == null) return 'No findings. Clean.';
 
     final buffer = StringBuffer();
     for (final finding in findings) {
@@ -76,6 +83,12 @@ class _ConsoleReporter implements Reporter {
       );
     }
     buffer.write(_summary(findings));
+    if (duplication case final stats?) {
+      buffer.write(
+        ' Duplication: ${stats.percent.toStringAsFixed(2)}% '
+        '(${stats.duplicatedTokens}/${stats.scannedTokens} tokens).',
+      );
+    }
     return buffer.toString();
   }
 
@@ -88,9 +101,11 @@ class _ConsoleReporter implements Reporter {
 }
 
 class _JsonReporter implements Reporter {
-  const _JsonReporter(this.hotspots);
+  const _JsonReporter(this.duplication, [this.hotspots]);
 
   final List<Hotspot>? hotspots;
+
+  final DuplicationStats? duplication;
 
   @override
   String render(List<Finding> findings) {
@@ -101,6 +116,11 @@ class _JsonReporter implements Reporter {
         'error': counts[Severity.error],
         'warning': counts[Severity.warning],
         'info': counts[Severity.info],
+        if (duplication case final stats?) ...{
+          'duplicationPercent': stats.percent,
+          'duplicatedTokens': stats.duplicatedTokens,
+          'scannedTokens': stats.scannedTokens,
+        },
       },
       'findings': findings.map((f) => f.toJson()).toList(),
       if (hotspots != null) 'hotspots': hotspots,
