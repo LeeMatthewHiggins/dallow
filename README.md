@@ -425,7 +425,7 @@ Use these IDs in `rules`, inline comments and scripts.
 | Kind | Default severity | Meaning |
 | --- | --- | --- |
 | `dead-code` | Warning | An unreachable declaration or member |
-| `unparseable-pubspec` | Error | Invalid `pubspec.yaml`. dallow skips this package and continues with the others |
+| `unparseable-pubspec` | Error | Invalid `pubspec.yaml`, including invalid UTF-8. dallow skips this package and continues with the others |
 | `unused-file` | Warning | No declaration in the file is reachable |
 | `unused-dependency` | Warning | A regular dependency with no detected use |
 | `unused-dev-dependency` | Warning | A dev dependency with no detected use |
