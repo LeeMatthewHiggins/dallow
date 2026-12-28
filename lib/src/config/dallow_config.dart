@@ -77,7 +77,7 @@ class DallowConfig {
   /// at [fallbackRoot] (a workspace root shared by its member packages), and
   /// otherwise [defaults].
   factory DallowConfig.forPackage(String packageRoot, {String? fallbackRoot}) {
-    for (final root in [packageRoot, if (fallbackRoot != null) fallbackRoot]) {
+    for (final root in [packageRoot, ?fallbackRoot]) {
       final file = File(p.join(root, fileName));
       if (file.existsSync()) return DallowConfig.fromFile(file.path);
     }

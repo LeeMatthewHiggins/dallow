@@ -48,7 +48,7 @@ class Checkout {
     for (final target in _pubGetDirectories()) {
       await _pubGet(target);
     }
-    return _git(['rev-parse', 'HEAD']);
+    return await _git(['rev-parse', 'HEAD']);
   }
 
   /// Fetches only the pinned commit: the history is not needed, and a ref

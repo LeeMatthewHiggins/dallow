@@ -1,5 +1,10 @@
 include: package:very_good_analysis/analysis_options.yaml
 
+# very_good_analysis 11.x sets trailing_commas: automate. Keep the
+# existing house style so the bump does not reformat the codebase.
+formatter:
+  trailing_commas: preserve
+
 analyzer:
   exclude:
     - test/fixtures/**
