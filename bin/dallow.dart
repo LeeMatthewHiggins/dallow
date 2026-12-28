@@ -445,10 +445,7 @@ abstract class _CheckCommand extends _ConfiguredCommand {
     // --write-baseline short-circuits the gate: capture all current findings
     // and exit 0, regardless of --changed-since / --baseline.
     final writeBaseline = argResults!['write-baseline'] as String?;
-    if (writeBaseline != null) {
-      if (result == null) return _ExitCode.success;
-      return _writeBaseline(writeBaseline, result);
-    }
+    if (writeBaseline != null) return _writeBaseline(writeBaseline, result);
 
     final findings = result ?? const <Finding>[];
     final measured = result == null ? null : duplication;
@@ -560,7 +557,9 @@ abstract class _CheckCommand extends _ConfiguredCommand {
     );
   }
 
-  int _writeBaseline(String path, List<Finding> findings) {
+  int _writeBaseline(String path, List<Finding>? findings) {
+    // An empty workspace selection must leave any existing baseline intact.
+    if (findings == null) return _ExitCode.success;
     File(path).writeAsStringSync(encodeBaseline(findings));
     stderr.writeln(
       'Wrote baseline with ${findings.length} finding(s) to $path',
