@@ -195,7 +195,12 @@ void _onNativeEvent() {}
 
 Use comma-separated [finding kinds](#finding-kinds) to suppress several.
 A bare `// dallow-ignore` applies to all kinds on its line and the next.
-For findings without a source line, use a baseline. Pass
+Use `// dallow-ignore-file: circular-import` anywhere in the reported file
+for a finding without a line. To cover a block, put
+`// dallow-ignore-start: duplicate-code` above it and `// dallow-ignore-end`
+below it. Only findings that start in the range match. Both forms accept
+comma-separated kinds. Omit the colon and list to suppress all kinds.
+An unmatched start suppresses nothing. Pass
 `--report-unused-ignores` to find redundant comments.
 
 ## Configuration

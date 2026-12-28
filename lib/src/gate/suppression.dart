@@ -13,16 +13,14 @@ import 'package:path/path.dart' as p;
 /// unscoped directive suppresses every kind on its target line.
 const ignoreMarker = 'dallow-ignore';
 
-/// A single `dallow-ignore` directive parsed from a source comment.
-///
-/// A directive at comment-line `L` suppresses findings on line `L` (a trailing
-/// same-line comment) and on line `L + 1` (a comment written on the line
-/// above the finding) — the two natural places to annotate a finding.
+/// A line, file or range suppression from a source comment.
 class IgnoreDirective {
   IgnoreDirective({
     required this.file,
     required this.line,
     required this.kinds,
+    this.wholeFile = false,
+    this.endLine,
   });
 
   /// Package-relative path (normalised) of the file the comment lives in,
@@ -38,17 +36,22 @@ class IgnoreDirective {
   /// nothing (and so will surface as an unused ignore).
   final Set<CheckKind>? kinds;
 
+  /// Whole-file directives also cover findings without a line number.
+  final bool wholeFile;
+
+  /// The closing marker's line for a range. An unmatched range ends before
+  /// it begins, so it cannot inadvertently silence the rest of the file.
+  final int? endLine;
+
   /// Whether this directive suppresses [finding].
   bool suppresses(Finding finding) {
     final findingLine = finding.line;
     final findingFile = finding.file;
-    if (findingLine == null || findingFile == null) return false;
-    if (p.normalize(findingFile) != file) return false;
-    // Same line, or the directive is on the line directly above the finding.
-    if (findingLine != line && findingLine != line + 1) return false;
-    final scoped = kinds;
-    if (scoped == null) return true;
-    return scoped.contains(finding.kind);
+    if (findingFile == null || p.normalize(findingFile) != file) return false;
+    if (wholeFile) return kinds?.contains(finding.kind) ?? true;
+    if (findingLine == null || findingLine < line) return false;
+    if (findingLine > (endLine ?? line + 1)) return false;
+    return kinds?.contains(finding.kind) ?? true;
   }
 }
 
@@ -150,55 +153,66 @@ class SuppressionScanner {
     final parsed = parseDartFile(path);
 
     final directives = <IgnoreDirective>[];
-    Token? token = parsed.unit.beginToken;
+    final starts = <int>[];
+    for (final comment in _comments(parsed.unit.beginToken)) {
+      final body = _commentBody(comment.lexeme).trim();
+      final match = _marker.firstMatch(body);
+      if (match == null) continue;
+      final line = parsed.lineInfo.getLocation(comment.offset).lineNumber;
+      final suffix = match.group(1);
+      if (suffix == '-end') {
+        if (starts.isEmpty) continue;
+        final index = starts.removeLast();
+        final start = directives[index];
+        directives[index] = IgnoreDirective(
+          file: relative,
+          line: start.line,
+          kinds: start.kinds,
+          endLine: line,
+        );
+        continue;
+      }
+      if (suffix == '-start') starts.add(directives.length);
+      directives.add(
+        IgnoreDirective(
+          file: relative,
+          line: line,
+          kinds: _parseKinds(body.substring(match.end)),
+          wholeFile: suffix == '-file',
+          endLine: suffix == '-start' ? line - 1 : null,
+        ),
+      );
+    }
+    return directives;
+  }
+
+  static final _marker = RegExp(
+    '^$ignoreMarker'
+    r'(-file|-start|-end)?(?=$|:|\s)',
+  );
+
+  Iterable<CommentToken> _comments(Token first) sync* {
+    Token? token = first;
     while (token != null) {
       Token? comment = token.precedingComments;
       while (comment is CommentToken) {
-        final kinds = _parseDirective(comment.lexeme);
-        if (!identical(kinds, _notADirective)) {
-          final line = parsed.lineInfo.getLocation(comment.offset).lineNumber;
-          directives.add(
-            IgnoreDirective(
-              file: relative,
-              line: line,
-              kinds: kinds as Set<CheckKind>?,
-            ),
-          );
-        }
+        yield comment;
         comment = comment.next;
       }
       if (token.isEof) break;
       token = token.next;
     }
-    return directives;
   }
 
-  /// Sentinel distinguishing "not a directive" from "unscoped directive"
-  /// (both would otherwise be `null`).
-  static const Object _notADirective = Object();
-
-  /// Returns `null` for an unscoped directive, a (possibly empty) set for a
-  /// scoped one, or the [_notADirective] sentinel when [lexeme] is an ordinary
-  /// comment.
-  Object? _parseDirective(String lexeme) {
-    final body = _commentBody(lexeme).trim();
-    if (!body.startsWith(ignoreMarker)) return _notADirective;
-    final after = body.substring(ignoreMarker.length);
-    if (after.isEmpty) return null; // bare `// dallow-ignore`
-    final first = after[0];
-    if (first == ':') {
-      final kinds = <CheckKind>{};
-      for (final part in after.substring(1).split(',')) {
-        // Accept a trailing reason after the kind: `dead-code keeping for API`.
-        final id = part.trim().split(RegExp(r'\s')).first;
-        final kind = _kindById(id);
-        if (kind != null) kinds.add(kind);
-      }
-      return kinds; // scoped (empty when every named kind was unrecognised)
+  Set<CheckKind>? _parseKinds(String after) {
+    if (!after.startsWith(':')) return null;
+    final kinds = <CheckKind>{};
+    for (final part in after.substring(1).split(',')) {
+      final id = part.trim().split(RegExp(r'\s')).first;
+      final kind = _kindById(id);
+      if (kind != null) kinds.add(kind);
     }
-    // `dallow-ignore <reason>` is unscoped; `dallow-ignored`/`-foo` is not.
-    if (first.trim().isEmpty) return null;
-    return _notADirective;
+    return kinds;
   }
 
   String _commentBody(String lexeme) {

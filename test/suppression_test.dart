@@ -157,6 +157,58 @@ int e = 5;
       expect(directives, hasLength(4));
     });
 
+    test('file directives cover line-less findings only in their file', () {
+      write('s.dart', '''
+int value = 1;
+// dallow-ignore-file: circular-import
+''');
+      final scan = const SuppressionScanner().scan(dir.path);
+      final kept = scan.apply([
+        _finding(file: 's.dart', line: null, kind: CheckKind.circularImport),
+        _finding(file: 's.dart', line: 1),
+        _finding(line: null, kind: CheckKind.circularImport),
+      ]);
+      expect(kept.map((f) => f.file), ['s.dart', 'lib/a.dart']);
+      expect(scan.unusedFindings, isEmpty);
+    });
+
+    test('nested ranges match the start line and kind of a finding', () {
+      write('s.dart', '''
+int a = 1;
+// dallow-ignore-start: duplicate-code
+int b = 2;
+// dallow-ignore-start
+int c = 3;
+// dallow-ignore-end
+int d = 4;
+// dallow-ignore-end
+int e = 5;
+''');
+      final scan = const SuppressionScanner().scan(dir.path);
+      final kept = scan.apply([
+        for (final line in [1, 3, 5, 7, 9])
+          _finding(file: 's.dart', line: line, kind: CheckKind.duplicateCode),
+        for (final line in [3, 5, 7]) _finding(file: 's.dart', line: line),
+      ]);
+      expect(kept.map((f) => f.line), [1, 9, 3, 7]);
+      expect(scan.unusedFindings, isEmpty);
+    });
+
+    test('reports stale and unmatched starts and skips string literals', () {
+      write('s.dart', '''
+const marker = "// dallow-ignore-file";
+// dallow-ignore-file: duplicate-code
+// dallow-ignore-start
+// dallow-ignore-end
+// dallow-ignore-start
+int a = 1;
+const end = "// dallow-ignore-end";
+''');
+      final scan = const SuppressionScanner().scan(dir.path);
+      expect(scan.apply([_finding(file: 's.dart', line: 6)]), hasLength(1));
+      expect(scan.unusedFindings.map((f) => f.line), [2, 3, 5]);
+    });
+
     test('ignores look-alikes (dallow-ignored, prose mentions)', () {
       write('s.dart', '''
 // dallow-ignored

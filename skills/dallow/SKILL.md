@@ -190,6 +190,11 @@ void _onNativeEvent() {}
 ```
 
 `// dallow-ignore` alone suppresses every kind on its line and the next.
+Use `// dallow-ignore-file: circular-import` anywhere in the reported file
+for a finding without a line. To cover a block, put
+`// dallow-ignore-start: duplicate-code` above it and `// dallow-ignore-end`
+below it. Only findings that start in the range match. Both forms accept
+comma-separated kinds. Omit the colon and list to suppress all kinds.
 Use it only for a reviewed exception.
 
 ## Exit codes

@@ -60,6 +60,11 @@ A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Flags take precedence.
 Use `// dallow-ignore: <kind>` on a finding's line or the line above it
 to suppress that kind. A bare `// dallow-ignore` suppresses all kinds.
+Use `// dallow-ignore-file: circular-import` anywhere in the reported file
+for a finding without a line. To cover a block, put
+`// dallow-ignore-start: duplicate-code` above it and `// dallow-ignore-end`
+below it. Only findings that start in the range match. Both forms accept
+comma-separated kinds. Omit the colon and list to suppress all kinds.
 
 ### Reports and CI
 
