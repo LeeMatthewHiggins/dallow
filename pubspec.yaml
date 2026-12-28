@@ -29,4 +29,4 @@ dependencies:
 
 dev_dependencies:
   test: ^1.25.0
-  very_good_analysis: ^9.0.0
+  very_good_analysis: ">=9.0.0 <12.0.0"
