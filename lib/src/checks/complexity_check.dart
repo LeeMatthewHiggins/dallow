@@ -126,17 +126,26 @@ class ComplexityResult {
         !ignoredLocations.contains((function.relativePath, function.line)),
   );
 
-  Finding healthFinding({required Iterable<Finding> otherFindings}) {
+  Finding healthFinding({
+    required Iterable<Finding> otherFindings,
+    bool measuredDuplication = true,
+    bool measuredDeadCode = true,
+  }) {
     final weighted = _weightedFindings(otherFindings);
     final inputs = HealthInputs(
-      duplicateTokens: otherFindings.fold<int>(
-        0,
-        (sum, f) => sum + (f.duplicateTokens ?? 0),
-      ),
-      deadSymbols: otherFindings.fold<int>(
-        0,
-        (sum, f) => sum + (f.kind == CheckKind.deadCode ? 1 : f.groupedSymbols),
-      ),
+      duplicateTokens: !measuredDuplication
+          ? null
+          : otherFindings.fold<int>(
+              0,
+              (sum, f) => sum + (f.duplicateTokens ?? 0),
+            ),
+      deadSymbols: !measuredDeadCode
+          ? null
+          : otherFindings.fold<int>(
+              0,
+              (sum, f) =>
+                  sum + (f.kind == CheckKind.deadCode ? 1 : f.groupedSymbols),
+            ),
       peakComplexity: functions.fold<int>(
         0,
         (peak, f) => math.max(peak, f.complexity),

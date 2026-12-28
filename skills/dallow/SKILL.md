@@ -42,8 +42,11 @@ dallow analyze . --format json --fail-on never
 
 For a monorepo (melos, a pub workspace or nested packages), add `-r` to
 analyse each member separately. Both `--workspace` and `--changed-workspaces`
-imply `-r` and select members before analysis. An empty selection exits `64`
-and lists available packages.
+imply `-r` and select members before analysis. If `--workspace` patterns
+match no packages, dallow lists the available packages and exits `64`.
+If no selected member changed, `--changed-workspaces` exits `0` and leaves
+any baseline untouched. Changes to the root `dallow.yaml`,
+`analysis_options.yaml` or `pubspec.yaml` count for every selected member.
 
 ```sh
 dallow analyze . --workspace 'packages/*' --workspace '!packages/demo' --changed-workspaces origin/main --format json
@@ -131,8 +134,8 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 
 Verify findings before deleting code.
 
-1. Use `-r` to include callers in sibling packages. Verify references in
-   any code outside the analysed workspace.
+1. Use `-r` without package filters to include all sibling callers.
+   Verify references in code outside the analysed workspace.
 2. Preserve symbols used by reflection, code generation or native code.
    Use `@pragma('vm:entry-point')` for VM entrypoints. For annotations
    recognised by a framework, configure `dead-code.used-annotations`.

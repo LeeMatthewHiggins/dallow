@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dallow/src/gate/finding_filter.dart';
@@ -8,7 +9,8 @@ import 'package:yaml/yaml.dart';
 
 /// Selects members by package name or workspace-relative path, then restricts
 /// the result to packages owning a file in [changedFiles], when provided.
-/// Throws [GateException] on an invalid pattern or an empty selection.
+/// Throws [GateException] if [patterns] are invalid or match no members.
+/// An empty diff or one with no selected members yields no packages.
 WorkspaceDiscovery selectWorkspace(
   String root,
   WorkspaceDiscovery discovery, {
@@ -18,23 +20,22 @@ WorkspaceDiscovery selectWorkspace(
   if (patterns.isEmpty && changedFiles == null) return discovery;
   final filters = _Patterns(patterns);
   final members = discovery.packageRoots;
-  final changed = changedFiles == null
-      ? null
-      : _owners(p.absolute(root), members.toSet(), changedFiles);
   final selected = <String>[];
   final available = <String>[];
   for (final dir in members) {
     final path = p.split(p.relative(dir, from: root)).join('/');
     final name = _packageName(dir) ?? path;
     available.add(name == path ? path : '$name ($path)');
-    if (!filters.accepts(name, path)) continue;
-    if (changed?.contains(dir) == false) continue;
-    selected.add(dir);
+    if (filters.accepts(name, path)) selected.add(dir);
   }
   if (selected.isEmpty) {
     throw GateException(
       'No members matched. Available packages: ${available.join(', ')}.',
     );
+  }
+  if (changedFiles != null) {
+    final owners = _owners(p.absolute(root), members.toSet(), changedFiles);
+    selected.retainWhere(owners.contains);
   }
   return WorkspaceDiscovery(discovery.strategy, selected);
 }
@@ -67,19 +68,23 @@ Glob _glob(String pattern) {
 }
 
 String? _packageName(String dir) {
+  final bytes = File(p.join(dir, 'pubspec.yaml')).readAsBytesSync();
   try {
-    final yaml = loadYaml(File(p.join(dir, 'pubspec.yaml')).readAsStringSync());
+    final yaml = loadYaml(utf8.decode(bytes));
     if (yaml case {'name': final String name}) return name;
-  } on YamlException {
+  } on FormatException {
     // A broken manifest stays selectable by path for the dependency check.
     return null;
   }
   return null;
 }
 
-/// The nearest member owns a changed file. A change inside a nested package
-/// shouldn't automatically select every ancestor, including the root.
+const _sharedFiles = {'dallow.yaml', 'analysis_options.yaml', 'pubspec.yaml'};
+
+/// Root configuration can affect every member. Otherwise, only the nearest
+/// member owns a changed file, even when it sits inside another package.
 Set<String> _owners(String root, Set<String> members, Set<String> files) {
+  if (files.any(_sharedFiles.contains)) return members;
   final owners = <String>{};
   for (final file in files) {
     var dir = p.dirname(p.normalize(p.join(root, file)));
