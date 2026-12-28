@@ -1079,49 +1079,75 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   @override
   void visitIfStatement(IfStatement node) {
     complexity++;
-    final otherwise = node.elseStatement;
-    // An else-if chain introduces only one level of nesting.
     final parent = node.parent;
-    final continuation = parent is IfStatement && parent.elseStatement == node;
+    _branches(
+      node.expression,
+      node.caseClause,
+      node.thenStatement,
+      node.elseStatement,
+      continuation: parent is IfStatement && parent.elseStatement == node,
+    );
+  }
+
+  @override
+  void visitIfElement(IfElement node) {
+    final parent = node.parent;
+    _branches(
+      node.expression,
+      node.caseClause,
+      node.thenElement,
+      node.elseElement,
+      continuation: parent is IfElement && parent.elseElement == node,
+    );
+  }
+
+  // An else-if chain introduces only one level of nesting in either form.
+  void _branches(
+    Expression condition,
+    CaseClause? pattern,
+    AstNode thenBranch,
+    AstNode? otherwise, {
+    required bool continuation,
+  }) {
     cognitive += continuation ? 1 : 1 + _depth;
-    node.expression.accept(this);
-    node.caseClause?.accept(this);
-    _depth++;
-    node.thenStatement.accept(this);
-    if (otherwise != null && otherwise is! IfStatement) {
-      cognitive++;
+    condition.accept(this);
+    pattern?.accept(this);
+    _body(thenBranch);
+    if (otherwise == null) return;
+    if (otherwise is IfStatement || otherwise is IfElement) {
       otherwise.accept(this);
+    } else {
+      cognitive++;
+      _body(otherwise);
     }
+  }
+
+  void _body(AstNode body) {
+    _depth++;
+    body.accept(this);
     _depth--;
-    if (otherwise is IfStatement) otherwise.accept(this);
   }
 
-  @override
-  void visitIfElement(IfElement node) => _nested(node);
-
-  @override
-  void visitForStatement(ForStatement node) {
+  void _loop(AstNode header, AstNode body) {
     complexity++;
-    _nested(node);
+    cognitive += 1 + _depth;
+    header.accept(this);
+    _body(body);
   }
 
   @override
-  void visitForElement(ForElement node) {
-    complexity++;
-    _nested(node);
-  }
+  void visitForStatement(ForStatement node) =>
+      _loop(node.forLoopParts, node.body);
 
   @override
-  void visitWhileStatement(WhileStatement node) {
-    complexity++;
-    _nested(node);
-  }
+  void visitForElement(ForElement node) => _loop(node.forLoopParts, node.body);
 
   @override
-  void visitDoStatement(DoStatement node) {
-    complexity++;
-    _nested(node);
-  }
+  void visitWhileStatement(WhileStatement node) =>
+      _loop(node.condition, node.body);
+
+  @override
+  void visitDoStatement(DoStatement node) => _loop(node.condition, node.body);
 
   // A switch is a single cognitive decision, regardless of arm count.
   @override

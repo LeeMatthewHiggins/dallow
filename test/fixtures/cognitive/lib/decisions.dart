@@ -50,6 +50,33 @@ bool branch(bool a, bool b) {
   }
 }
 
+List<int> chainElement(int value) => [
+  if (value == 1)
+    1
+  else if (value == 2)
+    2
+  else if (value == 3)
+    3
+  else if (value == 4)
+    4
+  else
+    0,
+];
+
+List<int> elementElse(bool a) => [if (a) 1 else 2];
+
+List<int> nestedElements(bool a, bool b) => [
+  if (a)
+    if (b) 1,
+];
+
+void loopCondition(bool a, bool b) {
+  while (a ? b : !b) {
+    if (a) break;
+    return;
+  }
+}
+
 bool inner(List<int> input) {
   if (input.isEmpty) return false;
   return input.any((value) {

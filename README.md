@@ -523,8 +523,10 @@ Cyclomatic complexity counts paths through the code. Cognitive complexity
 measures how many decisions you have to keep in mind at once. It starts
 at zero. Branches, loops, catches and switches cost one point plus their
 nesting depth. A switch costs the same regardless of its case count.
-An `else` or `else if` adds one point. Each run of `&&` or `||` costs one,
-so `a && b && c` costs one and `a && b || c` costs two.
+An `else` or `else if` adds one point, including in collection literals.
+For branches and loops, nesting increases inside the body. Conditions
+stay at the outer depth. Each run of `&&` or `||` costs one, so
+`a && b && c` costs one and `a && b || c` costs two.
 
 Three nested `if` statements cost six cognitive points (1 + 2 + 3).
 Three independent checks with early returns cost three. Closures are

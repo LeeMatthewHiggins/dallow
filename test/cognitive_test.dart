@@ -19,6 +19,17 @@ void main() {
     expect(cognitive['branch'], 3);
   });
 
+  test('collection branches count like statements', () {
+    expect(cognitive['chainElement'], 5);
+    expect(cognitive['elementElse'], 2);
+    expect(cognitive['nestedElements'], 3);
+  });
+
+  test('only the loop body contributes a level of nesting', () {
+    // One for the loop, one for its ternary condition and two for the if.
+    expect(cognitive['loopCondition'], 4);
+  });
+
   test('counts a flat switch once, including switch expressions', () {
     expect(cognitive['flat'], 1);
     expect(cognitive['expression'], 1);
