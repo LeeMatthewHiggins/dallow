@@ -59,7 +59,9 @@ dallow and analyzer versions in the binary.
 | `--report-unused-ignores` | Report `dallow-ignore` comments that suppressed nothing | off |
 
 Both workspace selectors imply `--recursive` and compose with `--changed-since`
-and `--baseline`. No matches means exit `64` with the available packages.
+and `--baseline`. Unmatched `--workspace` patterns exit `64` and list
+available packages. If no selected member changed, `--changed-workspaces`
+exits `0`. A baseline written after a scan covers only the selected members.
 
 A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Flags take precedence.

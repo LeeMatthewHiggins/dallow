@@ -294,13 +294,21 @@ dallow analyze . --workspace core --workspace 'apps/*' --workspace '!apps/demo'
 dallow analyze . --changed-workspaces origin/main --fail-on warning
 ```
 
-Both options imply `--recursive` and work together. If no package matches,
-dallow lists the available names and paths and exits `64`.
+Both options imply `--recursive` and work together. If the `--workspace`
+patterns match no packages, dallow lists the available names and paths
+and exits `64`.
 
 `--changed-workspaces` selects whole packages before analysis using
 `<ref>...HEAD`. A changed or deleted file counts for the closest enclosing
-member. Add `--changed-since <ref>` to filter the findings inside those
-packages or `--baseline <file>` to hide existing findings.
+member. A change to `dallow.yaml`, `analysis_options.yaml` or `pubspec.yaml`
+at the root counts for every selected member. If no selected member
+changed, dallow reports that on stderr and exits `0`.
+
+Add `--changed-since <ref>` to filter findings inside the selected packages
+or `--baseline <file>` to hide existing findings. `--write-baseline` replaces
+the file with results from the selected packages only. If
+`--changed-workspaces` finds no changed members, dallow leaves the file
+untouched.
 
 ## What it checks
 
