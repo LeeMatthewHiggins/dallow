@@ -105,8 +105,28 @@ class ComplexityResult {
   int get declaredFunctionCount => functions.where((f) => !f.isClosure).length;
 
   Finding healthFinding({required Iterable<Finding> otherFindings}) {
-    final health = ProjectHealth(healthScore(otherFindings: otherFindings));
     final weighted = _weightedFindings(otherFindings);
+    final inputs = HealthInputs(
+      duplicateTokens: otherFindings.fold<int>(
+        0,
+        (sum, f) => sum + (f.duplicateTokens ?? 0),
+      ),
+      deadSymbols: otherFindings
+          .where((f) => f.kind == CheckKind.deadCode)
+          .length,
+      peakComplexity: functions.fold<int>(
+        0,
+        (peak, f) => math.max(peak, f.complexity),
+      ),
+      complexityPenalty: _complexityPenalty(),
+      findingsPenalty: _findingPenalty(weighted),
+    );
+    final health = ProjectHealth(
+      ProjectHealth.maxScore -
+          inputs.complexityPenalty -
+          inputs.findingsPenalty,
+      inputs: inputs,
+    );
 
     return Finding(
       kind: CheckKind.projectHealth,
@@ -116,9 +136,10 @@ class ComplexityResult {
           'Project health score: ${health.score}/${ProjectHealth.maxScore} '
           '(grade ${health.grade}; $declaredFunctionCount function(s) '
           'analysed, ${findings.length} over the complexity limit; '
-          'complexity penalty ${_complexityPenalty()}; findings penalty '
-          '${_findingPenalty(otherFindings)} from '
-          '${weighted.toStringAsFixed(1)} weighted findings).',
+          'complexity penalty ${inputs.complexityPenalty}; findings penalty '
+          '${inputs.findingsPenalty} from '
+          '${weighted.toStringAsFixed(1)} weighted findings).'
+          '${inputs.summary}',
     );
   }
 
@@ -126,7 +147,7 @@ class ComplexityResult {
     final score =
         ProjectHealth.maxScore -
         _complexityPenalty() -
-        _findingPenalty(otherFindings);
+        _findingPenalty(_weightedFindings(otherFindings));
     return score.clamp(0, ProjectHealth.maxScore);
   }
 
@@ -145,9 +166,8 @@ class ComplexityResult {
     );
   }
 
-  int _findingPenalty(Iterable<Finding> otherFindings) {
-    final perHundredFunctions =
-        _weightedFindings(otherFindings) * _Health.percent / _denominator;
+  int _findingPenalty(double weighted) {
+    final perHundredFunctions = weighted * _Health.percent / _denominator;
     return math.min(_Health.maxFindingsPenalty, perHundredFunctions.round());
   }
 

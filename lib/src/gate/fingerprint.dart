@@ -11,11 +11,18 @@ import 'package:dallow/src/finding.dart';
 /// The value is a 64-bit FNV-1a hash rendered as 16 hex digits; it is opaque
 /// and only meaningful for equality.
 String fingerprintOf(Finding finding) {
+  // Additional context in a health report should not invalidate a baseline
+  // written before component counts were shown.
+  final summary = finding.health?.inputs?.summary;
+  final message = finding.message;
+  final identity = summary != null && message.endsWith(summary)
+      ? message.substring(0, message.length - summary.length)
+      : message;
   final parts = [
     finding.kind.id,
     finding.file ?? '',
     finding.symbol ?? '',
-    _normaliseMessage(finding.message),
+    _normaliseMessage(identity),
   ].join('\u0000');
   return _fnv1a64Hex(parts);
 }
