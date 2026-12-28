@@ -194,6 +194,10 @@ class CodeGraph {
   /// inside the analysed package.
   final Map<String, Set<String>> imports = {};
 
+  /// Direct imports and exports for boundary checks. Includes conditional
+  /// targets without changing the edges used for cycle detection.
+  final Set<({String source, String target, int line})> importSites = {};
+
   final Set<CodeNode> _exportedApi = {};
   final List<FunctionComplexity> _functions = [];
   final List<ResolutionProblem> _resolutionProblems = [];
@@ -230,9 +234,11 @@ class CodeGraph {
   /// via [resolveSdkPath]. Throws [SdkNotFoundException] when none is found.
   /// [onExternalReference] collects references and public re-exports outside
   /// this graph for a recursive dead-code check.
+  /// Set [collectImportSites] to populate [importSites].
   static Future<CodeGraph> build(
     String rootPath, {
     String? sdkPath,
+    bool collectImportSites = false,
     void Function(Element element, {required bool exported})?
     onExternalReference,
   }) async {
@@ -289,6 +295,7 @@ class CodeGraph {
       await graph._registerConditionalAlternates(
         unit,
         collection.contextFor(unit.path).currentSession,
+        collectImportSites: collectImportSites,
       );
     }
 
@@ -378,18 +385,34 @@ class CodeGraph {
   /// graph keeps the analyzer's view, so this cannot introduce cycles.
   Future<void> _registerConditionalAlternates(
     ResolvedUnitResult result,
-    AnalysisSession session,
-  ) async {
-    final conditional = result.unit.directives
-        .whereType<NamespaceDirective>()
-        .where((directive) => directive.configurations.isNotEmpty);
-    for (final directive in conditional) {
+    AnalysisSession session, {
+    required bool collectImportSites,
+  }) async {
+    final directives = result.unit.directives.whereType<NamespaceDirective>();
+    for (final directive in directives) {
+      if (!collectImportSites && directive.configurations.isEmpty) continue;
       final defaultLibrary = _defaultLibraryOf(directive);
       if (defaultLibrary == null) continue;
 
+      void record(LibraryElement target) {
+        if (!collectImportSites) return;
+        final keyword = switch (directive) {
+          ImportDirective() => directive.importKeyword,
+          ExportDirective() => directive.exportKeyword,
+        };
+        importSites.add((
+          source: result.path,
+          target: target.firstFragment.source.fullName,
+          line: _lineOf(result, keyword.offset),
+        ));
+      }
+
+      record(defaultLibrary);
       for (final configuration in directive.configurations) {
         final alternate = await _libraryFor(configuration, result, session);
-        if (alternate != null) _linkAlternateLibrary(defaultLibrary, alternate);
+        if (alternate == null) continue;
+        record(alternate);
+        _linkAlternateLibrary(defaultLibrary, alternate);
       }
     }
   }

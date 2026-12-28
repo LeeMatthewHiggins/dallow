@@ -13,6 +13,7 @@ void main() {
     'dead-code',
     'deps',
     'circular',
+    'boundaries',
     'duplication',
     'complexity',
   ];

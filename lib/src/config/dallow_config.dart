@@ -41,6 +41,35 @@ typedef RuleOverride = ({
   Map<CheckKind, RuleLevel> rules,
 });
 
+/// Allowed dependencies between named zones. Same-zone imports are implicit.
+class BoundaryConfig {
+  const BoundaryConfig({required this.zones, required this.rules})
+    : isFeatureFirst = false;
+
+  const BoundaryConfig.featureFirst()
+    : zones = const {},
+      rules = const {},
+      isFeatureFirst = true;
+
+  static const layered = BoundaryConfig(
+    zones: {
+      'presentation': ['lib/presentation/**'],
+      'application': ['lib/application/**'],
+      'domain': ['lib/domain/**'],
+      'data': ['lib/data/**'],
+    },
+    rules: {
+      'presentation': {'application'},
+      'application': {'domain'},
+      'data': {'domain'},
+    },
+  );
+
+  final Map<String, List<String>> zones;
+  final Map<String, Set<String>> rules;
+  final bool isFeatureFirst;
+}
+
 /// The settings read from a package's `dallow.yaml`.
 ///
 /// Every field is optional; [DallowConfig.defaults] is what a package without
@@ -52,6 +81,7 @@ class DallowConfig {
     this.entry = const [],
     this.overrides = const [],
     this.usedAnnotations = const {},
+    this.boundaries,
     this.reportGenerated = false,
     this.generatedPatterns = const [],
     this.failOn,
@@ -112,6 +142,9 @@ class DallowConfig {
   /// Annotation names that mark declarations as externally referenced.
   final Set<String> usedAnnotations;
 
+  /// Package-local import policy. Null leaves boundary checks disabled.
+  final BoundaryConfig? boundaries;
+
   /// Whether findings located in generated files are reported.
   final bool reportGenerated;
 
@@ -154,6 +187,7 @@ class DallowConfig {
     entry: entry,
     overrides: overrides,
     usedAnnotations: usedAnnotations,
+    boundaries: boundaries,
     reportGenerated: reportGenerated ?? this.reportGenerated,
     generatedPatterns: generatedPatterns,
     failOn: failOn,
@@ -169,6 +203,9 @@ class DallowConfig {
 }
 
 abstract final class _Keys {
+  static const boundaries = 'boundaries';
+  static const preset = 'preset';
+  static const zones = 'zones';
   static const deadCode = 'dead-code';
   static const usedAnnotations = 'used-annotations';
   static const entry = 'entry';
@@ -191,6 +228,7 @@ abstract final class _Keys {
   static const maxComplexity = 'max-complexity';
 
   static const Set<String> topLevel = {
+    boundaries,
     deadCode,
     entry,
     overrides,
@@ -243,6 +281,7 @@ class _ConfigParser {
       entry: _globs(root, _Keys.entry),
       overrides: _overrides(root),
       usedAnnotations: _strings(deadCode, _Keys.usedAnnotations).toSet(),
+      boundaries: _boundaries(root),
       reportGenerated: _bool(generated, _Keys.report) ?? false,
       generatedPatterns: _globs(generated, _Keys.patterns),
       failOn: _enumValue(root, _Keys.failOn, FailOn.values),
@@ -262,6 +301,55 @@ class _ConfigParser {
         min: minComplexityThreshold,
       ),
     );
+  }
+
+  BoundaryConfig? _boundaries(YamlMap root) {
+    if (!root.containsKey(_Keys.boundaries)) return null;
+    final section = _subsection(root, _Keys.boundaries, {
+      _Keys.preset,
+      _Keys.zones,
+      _Keys.rules,
+    });
+    if (section.containsKey(_Keys.preset)) {
+      if (section.length != 1) {
+        throw _error('Use a boundary preset or custom zones and rules.');
+      }
+      return switch (section[_Keys.preset]) {
+        'layered' => BoundaryConfig.layered,
+        'feature-first' => const BoundaryConfig.featureFirst(),
+        _ => throw _error(
+          "Unknown boundary preset. Use 'layered' or 'feature-first'.",
+        ),
+      };
+    }
+    final zones = _zones(_section(section[_Keys.zones], 'boundaries.zones'));
+    final sources = _section(section[_Keys.rules], 'boundaries.rules');
+    _rejectUnknownKeys(sources, zones.keys.toSet(), 'boundaries.rules');
+    final rules = <String, Set<String>>{};
+    for (final source in sources.keys.cast<String>()) {
+      final targets = _strings(sources, source).toSet();
+      for (final target in targets) {
+        if (!zones.containsKey(target)) {
+          throw _error("Unknown target zone '$target' for '$source'.");
+        }
+      }
+      rules[source] = targets;
+    }
+    return BoundaryConfig(zones: zones, rules: rules);
+  }
+
+  Map<String, List<String>> _zones(YamlMap mapping) {
+    if (mapping.isEmpty) throw _error('Expected at least one boundary zone.');
+    final zones = <String, List<String>>{};
+    for (final name in mapping.keys) {
+      if (name is! String || name.trim().isEmpty) {
+        throw _error('Each boundary zone needs a name.');
+      }
+      final files = _globs(mapping, name);
+      if (files.isEmpty) throw _error("Zone '$name' needs at least one glob.");
+      zones[name] = files;
+    }
+    return zones;
   }
 
   List<RuleOverride> _overrides(YamlMap root) {

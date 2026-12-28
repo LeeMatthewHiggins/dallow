@@ -29,10 +29,11 @@ dallow and analyzer versions in the binary.
 
 | Command | What it checks |
 | --- | --- |
-| `analyze` | All five checks and the overall health score |
+| `analyze` | All enabled checks and the overall health score |
 | `dead-code` | Unreachable symbols, members and whole files |
 | `deps` | Unused, missing or misplaced dependencies |
 | `circular` | Import and export cycles |
+| `boundaries` | Configured import and export rules |
 | `duplication` | Repeated token blocks |
 | `complexity` | Cyclomatic complexity and a complexity-only score |
 
@@ -62,6 +63,10 @@ Both workspace selectors imply `--recursive` and compose with `--changed-since`
 and `--baseline`. No matches means exit `64` with the available packages.
 With `-r`, the dead-code check includes resolved references from sibling
 packages, including their tests. Run `pub get` in the workspace first.
+
+Set `boundaries.preset` to `layered` or `feature-first`, or define
+`boundaries.zones` and `boundaries.rules`. A forbidden import or export
+and a file outside every zone each produce a `boundary-violation` warning.
 
 A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Use `entry` globs for files

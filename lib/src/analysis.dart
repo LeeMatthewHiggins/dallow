@@ -1,3 +1,4 @@
+import 'package:dallow/src/checks/boundary_check.dart';
 import 'package:dallow/src/checks/circular_import_check.dart';
 import 'package:dallow/src/checks/complexity_check.dart';
 import 'package:dallow/src/checks/dead_code_check.dart';
@@ -44,6 +45,7 @@ enum Check {
   deadCode,
   dependencies,
   circularImports,
+  boundaries,
   duplication,
   complexity;
 
@@ -52,6 +54,7 @@ enum Check {
     deadCode,
     dependencies,
     circularImports,
+    boundaries,
     duplication,
     complexity,
   };
@@ -59,6 +62,7 @@ enum Check {
   bool get needsGraph =>
       this == Check.deadCode ||
       this == Check.circularImports ||
+      this == Check.boundaries ||
       this == Check.complexity;
 }
 
@@ -180,8 +184,12 @@ class _AnalysisRun {
   Future<List<Finding>> graphFindings() async {
     if (!checks.any((c) => c.needsGraph)) return const [];
 
+    final boundaries = checks.contains(Check.boundaries)
+        ? settings.boundaries
+        : null;
     final graph = await CodeGraph.build(
       root,
+      collectImportSites: boundaries != null,
       onExternalReference: siblings?.record,
     );
     _resolvedFiles = graph.imports.keys;
@@ -190,6 +198,7 @@ class _AnalysisRun {
     }
     return [
       ...graph.resolutionProblems.map(_unresolvedFinding),
+      if (boundaries != null) ...BoundaryCheck(boundaries, scope).run(graph),
       if (checks.contains(Check.deadCode))
         ...DeadCodeCheck(
           isEntry: scope.isEntry,

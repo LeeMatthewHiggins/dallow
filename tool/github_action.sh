@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case "$CHECK" in
-  analyze|dead-code|deps|duplication|circular|complexity) ;;
+  analyze|dead-code|deps|duplication|circular|boundaries|complexity) ;;
   *) echo 'Select a Dallow analysis command.' >&2; exit 64 ;;
 esac
 if [[ "$REF" == auto ]]; then REF="$BASE"; fi

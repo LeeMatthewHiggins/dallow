@@ -28,6 +28,7 @@ dallow analyze [path]      # every check (default path: current directory)
 dallow dead-code [path]    # unreachable symbols and members
 dallow deps [path]         # pubspec.yaml against actual imports
 dallow circular [path]     # import cycles
+dallow boundaries [path]   # import and export rules from dallow.yaml
 dallow duplication [path]  # duplicated token blocks
 dallow complexity [path]   # cyclomatic complexity and a complexity-only score
 ```
@@ -109,6 +110,7 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 | `missing-dependency` | Imported, not declared | Add it to `pubspec.yaml` |
 | `misplaced-dependency` | A dev-dependency imported from `lib/` | Move it to `dependencies` |
 | `circular-import` | A cycle of imports or exports | Check for barrel files before changing the imports |
+| `boundary-violation` | A forbidden dependency or an unassigned file | Use an allowed API or review the configured zones |
 | `duplicate-code` | A token block repeated elsewhere | Extract the shared code if it is real logic |
 | `high-complexity` | A function over the complexity limit | Simplify the branches or split the function |
 | `project-health` | The package's score and grade | Report both |
@@ -193,6 +195,10 @@ duplication:
 complexity:
   max-complexity: 15
 ```
+
+Set `boundaries.preset` to `layered` or `feature-first` for a standard
+layout. For custom layouts, map `boundaries.zones` to glob lists and
+`boundaries.rules` to the zones each may import.
 
 Use `entry` for files called externally. Their symbols and dependencies stay
 reachable. For each finding kind, the last matching rule in `overrides` wins.

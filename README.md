@@ -76,10 +76,11 @@ diff -u dallow.svg build/dallow.svg
 Each command accepts a package path. Omit it to use the current directory.
 
 ```sh
-dallow analyze               # Run all five checks and score the package
+dallow analyze               # Run all enabled checks and score the package
 dallow dead-code             # Find unreachable declarations and members
 dallow deps                  # Check dependencies against pubspec.yaml
 dallow circular              # Find cycles between files
+dallow boundaries            # Check the import rules in dallow.yaml
 dallow duplication           # Find repeated blocks of Dart code
 dallow complexity            # Measure complexity and score it in isolation
 ```
@@ -331,6 +332,46 @@ complexity:
   above lowers dead-code errors to warnings in the experimental directory.
   Findings without a file, such as `project-health`, use the package setting.
 
+### Architecture boundaries
+
+Use `boundaries` to restrict imports and exports within a package.
+`dallow analyze` includes this check when configured. Run
+`dallow boundaries` to check only the architecture.
+
+Choose a preset if your directories follow one of these layouts.
+
+```yaml
+boundaries:
+  preset: layered
+```
+
+- **`layered`** expects `lib/presentation/`, `lib/application/`,
+  `lib/domain/` and `lib/data/`. Presentation can import application.
+  Application and data can import domain. Domain stands alone.
+- **`feature-first`** expects `lib/features/<name>/` and `lib/shared/`.
+  Each feature can import its own files, shared code and another feature's
+  public files. Its `src/` directory is private to that feature. Shared code
+  cannot depend on features.
+
+For other layouts, define named zones and list the other zones each can
+import. The first matching zone wins. Files in the same zone can always
+import each other. An omitted or empty list allows only same-zone imports.
+
+```yaml
+boundaries:
+  zones:
+    ui: [lib/screens/**, lib/widgets/**]
+    core: [lib/core/**]
+  rules:
+    ui: [core]
+    core: []
+```
+
+dallow checks direct imports and exports, including conditional targets.
+It flags a forbidden dependency on the directive's line and reports each
+unmatched file once. Use `exclude` for files outside the policy, such as
+`test/**`. External packages and SDK imports are outside these rules.
+
 ### Generated code
 
 By default, dallow skips generated code when reporting dead code, cycles,
@@ -436,6 +477,7 @@ Use these IDs in `rules`, inline comments and scripts.
 | `missing-dependency` | Error | An imported package absent from the manifest |
 | `misplaced-dependency` | Warning | A dev dependency used under `lib/` |
 | `circular-import` | Warning | A group of files that import or export one another |
+| `boundary-violation` | Warning | A forbidden dependency or a file outside every [zone](#architecture-boundaries) |
 | `duplicate-code` | Warning | A repeated token block |
 | `high-complexity` | Warning or error | A function above the complexity limit |
 | `project-health` | Info | The package score and grade |

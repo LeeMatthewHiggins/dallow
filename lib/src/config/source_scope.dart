@@ -61,6 +61,11 @@ class SourceScope {
       _reportGenerated = config.reportGenerated,
       _excluded = _PathMatcher(config.exclude),
       _entry = _PathMatcher(config.entry),
+      _zones = {
+        if (config.boundaries case final policy?)
+          for (final zone in policy.zones.entries)
+            zone.key: _PathMatcher(zone.value),
+      },
       _rules = config.rules,
       _overrides = [
         for (final item in config.overrides.reversed)
@@ -80,6 +85,7 @@ class SourceScope {
   final bool _reportGenerated;
   final _PathMatcher _excluded;
   final _PathMatcher _entry;
+  final Map<String, _PathMatcher> _zones;
   final Map<CheckKind, RuleLevel> _rules;
   final List<(_PathMatcher, Map<CheckKind, RuleLevel>)> _overrides;
   final _PathMatcher _duplicationExcluded;
@@ -89,6 +95,14 @@ class SourceScope {
 
   /// Whether the file is a declared entrypoint.
   bool isEntry(String relativePath) => _entry.matches(relativePath);
+
+  /// The first matching zone in a layered or custom boundary configuration.
+  String? zoneFor(String relativePath) {
+    for (final zone in _zones.entries) {
+      if (zone.value.matches(relativePath)) return zone.key;
+    }
+    return null;
+  }
 
   /// The last matching rule for this kind, or its package-wide level.
   RuleLevel? levelFor(Finding finding) {

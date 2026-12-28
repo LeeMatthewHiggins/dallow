@@ -9,6 +9,7 @@ enum CheckKind {
   missingDependency('missing-dependency'),
   misplacedDependency('misplaced-dependency'),
   circularImport('circular-import'),
+  boundaryViolation('boundary-violation'),
   duplicateCode('duplicate-code'),
   highComplexity('high-complexity'),
   projectHealth('project-health'),
