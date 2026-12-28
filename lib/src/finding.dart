@@ -28,7 +28,7 @@ enum Severity {
 
 /// The health score of one package, with its corresponding letter grade.
 final class ProjectHealth {
-  ProjectHealth(int score)
+  ProjectHealth(int score, {this.inputs})
     : score = RangeError.checkValueInInterval(score, 0, maxScore, 'score');
 
   static const maxScore = 100;
@@ -36,12 +36,49 @@ final class ProjectHealth {
 
   final int score;
 
+  /// Present when the health score comes from a package analysis.
+  final HealthInputs? inputs;
+
   String get grade {
     for (final MapEntry(key: grade, value: lowest) in _grades.entries) {
       if (score >= lowest) return grade;
     }
     return 'F';
   }
+}
+
+/// Measurements behind the project health score.
+final class HealthInputs {
+  const HealthInputs({
+    required this.duplicateTokens,
+    required this.deadSymbols,
+    required this.peakComplexity,
+    required this.complexityPenalty,
+    required this.findingsPenalty,
+  });
+
+  final int? duplicateTokens;
+  final int? deadSymbols;
+  final int peakComplexity;
+  final int complexityPenalty;
+  final int findingsPenalty;
+
+  String get summary {
+    final measurements = [
+      if (duplicateTokens != null) '$duplicateTokens duplicate tokens',
+      if (deadSymbols != null) '$deadSymbols dead symbols',
+      'peak complexity $peakComplexity',
+    ];
+    return " ${measurements.join(', ')}.";
+  }
+
+  Map<String, int> toJson() => {
+    'duplicateTokens': ?duplicateTokens,
+    'deadSymbols': ?deadSymbols,
+    'peakComplexity': peakComplexity,
+    'complexityPenalty': complexityPenalty,
+    'findingsPenalty': findingsPenalty,
+  };
 }
 
 /// A single result of analysis.
@@ -56,6 +93,7 @@ class Finding {
     this.package,
     this.health,
     this.weight = 1,
+    this.duplicateTokens,
   }) : assert(
          health == null || kind == CheckKind.projectHealth,
          'Only project-health findings carry a score.',
@@ -88,30 +126,26 @@ class Finding {
   /// Not part of the serialised output.
   final double weight;
 
+  /// Length of a repeated block, counted once per reported group.
+  final int? duplicateTokens;
+
   /// Returns a copy of this finding attributed to [package].
-  Finding withPackage(String package) => Finding(
-    kind: kind,
-    severity: severity,
-    message: message,
-    file: file,
-    line: line,
-    symbol: symbol,
-    package: package,
-    health: health,
-    weight: weight,
-  );
+  Finding withPackage(String package) => _copy(package: package);
 
   /// Returns a copy of this finding reported at [severity].
-  Finding withSeverity(Severity severity) => Finding(
+  Finding withSeverity(Severity severity) => _copy(severity: severity);
+
+  Finding _copy({String? package, Severity? severity}) => Finding(
     kind: kind,
-    severity: severity,
+    severity: severity ?? this.severity,
     message: message,
     file: file,
     line: line,
     symbol: symbol,
-    package: package,
+    package: package ?? this.package,
     health: health,
     weight: weight,
+    duplicateTokens: duplicateTokens,
   );
 
   Map<String, Object?> toJson() => {
@@ -122,6 +156,7 @@ class Finding {
     if (health case final value?) ...{
       'score': value.score,
       'grade': value.grade,
+      if (value.inputs case final inputs?) 'inputs': inputs.toJson(),
     },
     if (file != null) 'file': file,
     if (line != null) 'line': line,

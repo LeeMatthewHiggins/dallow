@@ -39,6 +39,19 @@ void main() {
     },
   );
 
+  test('only reports measurements from selected checks', () async {
+    final only = await analyze(root, checks: {Check.complexity});
+    final health = only.single;
+    final inputs = health.toJson()['inputs']! as Map<String, int>;
+    expect(inputs, isNot(contains('deadSymbols')));
+    expect(inputs, isNot(contains('duplicateTokens')));
+    expect(health.message, isNot(contains('dead symbols')));
+    expect(health.message, isNot(contains('duplicate tokens')));
+    final all = await analyze(root, ignores: IgnoreMode.raw);
+    expect(all.last.health!.inputs!.deadSymbols, 1);
+    expect(all.last.health!.inputs!.duplicateTokens, 0);
+  });
+
   test(
     'member scores are independent and apply suppressions by default',
     () async {

@@ -98,6 +98,7 @@ class DuplicationCheck {
       file: first.file,
       line: first.line,
       weight: length / blockSize,
+      duplicateTokens: length,
     );
   }
 

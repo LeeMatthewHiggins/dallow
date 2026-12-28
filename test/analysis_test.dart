@@ -876,6 +876,58 @@ void main() {
 
       final duplicate = findings.single;
       expect(duplicate.weight, greaterThan(1));
+      expect(duplicate.duplicateTokens, duplicate.weight * smallBlockSize);
+    });
+
+    test('reports raw inputs and penalties on a large package', () {
+      final result = ComplexityResult(
+        maxComplexity: defaultMaxComplexity,
+        functions: [
+          for (var i = 0; i < 2049; i++) function(),
+          const FunctionComplexity(
+            symbol: 'dispatch',
+            relativePath: 'lib/f.dart',
+            line: 2,
+            complexity: 90,
+          ),
+        ],
+        findings: [overLimit(Severity.error)],
+      );
+      final health = result.healthFinding(
+        otherFindings: [
+          for (var i = 0; i < 202; i++)
+            const Finding(
+              kind: CheckKind.deadCode,
+              severity: Severity.warning,
+              message: 'dead',
+            ),
+          const Finding(
+            kind: CheckKind.duplicateCode,
+            severity: Severity.info,
+            message: 'copied loop',
+            weight: 39,
+            duplicateTokens: 780,
+          ).withSeverity(Severity.warning).withPackage('app'),
+        ],
+      );
+      expect(
+        health.message,
+        contains('780 duplicate tokens, 202 dead symbols'),
+      );
+      expect(health.toJson()['inputs'], {
+        'duplicateTokens': 780,
+        'deadSymbols': 202,
+        'peakComplexity': 90,
+        'findingsPenalty': 12,
+        'complexityPenalty': 0,
+      });
+      expect(health.health?.score, 88);
+      final old = Finding(
+        kind: CheckKind.projectHealth,
+        severity: Severity.info,
+        message: health.message.split(' 780 duplicate tokens').first,
+      );
+      expect(fingerprintOf(health), fingerprintOf(old));
     });
 
     test('the health message explains the weighted total', () async {

@@ -359,6 +359,14 @@ the limit costs 4 points and one dead-code warning costs 1. The result
 is **95/100 (A)**. The `complexity` command applies only the first penalty, so
 it would report **96/100 (A)**.
 
+The health message also shows the total size of reported duplicate blocks
+(counting each group once), the number of dead symbols and the highest
+measured complexity, even when a penalty rounds to zero. The peak includes
+suppressed functions. JSON exposes these counts and both penalties under
+`inputs` on the `project-health` finding. Both outputs omit counts for
+checks that did not run, including dead code and duplication when using
+`dallow complexity`.
+
 ## Use as a library
 
 Add `dallow` to your project with `dart pub add --dev dallow`. To generate
