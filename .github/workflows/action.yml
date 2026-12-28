@@ -25,3 +25,16 @@ jobs:
         with:
           checkout: 'false'
           pub-get: 'false'
+      - name: Check nested annotations
+        shell: bash
+        env:
+          CHECK: deps
+          PROJECT: test/fixtures/sample
+          FORMAT: github-annotations
+          FAIL_ON: never
+          REF: ''
+          RECURSIVE: 'false'
+          UPLOAD: 'false'
+        run: |
+          GITHUB_ACTION_PATH="$GITHUB_WORKSPACE" bash tool/github_action.sh > "$RUNNER_TEMP/annotations.txt"
+          grep -Fq 'file=test/fixtures/sample/pubspec.yaml' "$RUNNER_TEMP/annotations.txt"

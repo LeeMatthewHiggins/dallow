@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/report/report_path.dart';
+import 'package:path/path.dart' as p;
 
 /// Emits one GitHub Actions workflow command per finding.
 class GitHubAnnotationsReporter {
@@ -14,7 +17,7 @@ class GitHubAnnotationsReporter {
       Severity.info => 'notice',
     };
     final properties = [
-      if (finding.file != null) 'file=${_property(reportPath(finding))}',
+      if (finding.file != null) 'file=${_property(_path(finding))}',
       if (finding.file != null && finding.line != null) 'line=${finding.line}',
     ];
     final location = properties.isEmpty ? '' : ' ${properties.join(',')}';
@@ -23,6 +26,11 @@ class GitHubAnnotationsReporter {
         : '';
     final message = _data('$package${finding.message}');
     return '::$level$location::[${finding.kind.id}] $message';
+  }
+
+  String _path(Finding finding) {
+    final project = Platform.environment['DALLOW_GITHUB_PROJECT'] ?? '.';
+    return p.posix.normalize(p.posix.join(project, reportPath(finding)));
   }
 
   // Match @actions/core escaping so filenames and messages cannot inject
