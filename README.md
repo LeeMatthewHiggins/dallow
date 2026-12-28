@@ -211,7 +211,8 @@ jobs:
 
 Pin the action to a reviewed commit for reproducible builds. It checks out
 the full history, sets up stable Dart, resolves dependencies and runs
-`analyze . --fail-on warning`. On pull requests it compares with the base
+`analyze . --fail-on warning`. The action’s `fail-on` input overrides
+the package setting. On pull requests it compares with the base
 commit. Other events check the full package.
 
 Use `with:` to set `command`, `path`, `format`, `fail-on`, `changed-since` or

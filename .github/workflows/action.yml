@@ -25,7 +25,7 @@ jobs:
         with:
           checkout: 'false'
           pub-get: 'false'
-      - name: Check nested annotations
+      - name: Check nested annotations and SARIF paths
         shell: bash
         env:
           CHECK: deps
@@ -38,3 +38,5 @@ jobs:
         run: |
           GITHUB_ACTION_PATH="$GITHUB_WORKSPACE" bash tool/github_action.sh > "$RUNNER_TEMP/annotations.txt"
           grep -Fq 'file=test/fixtures/sample/pubspec.yaml' "$RUNNER_TEMP/annotations.txt"
+          GITHUB_ACTION_PATH="$GITHUB_WORKSPACE" CHECK=complexity FORMAT=sarif PROJECT=test/fixtures/configured bash tool/github_action.sh > "$RUNNER_TEMP/complexity.sarif"
+          grep -Fq '"uri": "test/fixtures/configured/' "$RUNNER_TEMP/complexity.sarif"

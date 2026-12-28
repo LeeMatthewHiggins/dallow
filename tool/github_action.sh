@@ -12,8 +12,7 @@ if [[ "$UPLOAD" == true && "$FORMAT" != sarif ]]; then
   exit 64
 fi
 
-# Annotation filenames are repository-relative even when the CLI is
-# pointed at a nested project. The SARIF step uses checkout_path instead.
+# Report paths are relative to the checkout even for nested projects.
 export DALLOW_GITHUB_PROJECT="$PROJECT"
 
 args=("$CHECK" "$GITHUB_WORKSPACE/$PROJECT" "--format=$FORMAT" "--fail-on=$FAIL_ON")

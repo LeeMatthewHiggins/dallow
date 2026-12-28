@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:dallow/src/finding.dart';
-import 'package:path/path.dart' as p;
+import 'package:dallow/src/report/report_path.dart';
 
 /// Renders findings as a [SARIF 2.1.0](https://sarifweb.azurewebsites.net/) log
 /// — the Static Analysis Results Interchange Format consumed by code-scanning
@@ -73,13 +73,10 @@ class SarifReporter {
 
   Map<String, Object?> _location(Finding finding) => {
     'physicalLocation': {
-      'artifactLocation': {'uri': _uri(finding.file!)},
+      'artifactLocation': {'uri': reportPath(finding)},
       'region': {'startLine': finding.line},
     },
   };
-
-  /// SARIF artifact URIs are relative POSIX paths regardless of host OS.
-  String _uri(String file) => p.posix.joinAll(p.split(file));
 }
 
 /// Maps a dallow [Severity] to a SARIF result/configuration `level`. SARIF has
