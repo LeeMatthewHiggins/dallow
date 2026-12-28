@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dallow/dallow.dart';
@@ -15,6 +16,50 @@ void main() {
 
   setUp(() => root = Directory.systemTemp.createTempSync('bad_manifest_'));
   tearDown(() => root.deleteSync(recursive: true));
+
+  test(
+    'invalid UTF-8 at the root and in a member leaves healthy results intact',
+    () async {
+      for (final directory in ['.', 'bad']) {
+        File(p.join(root.path, directory, 'pubspec.yaml'))
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([
+            ...utf8.encode('name: bad\ndescription: '),
+            0xff,
+          ]);
+      }
+      write('valid', 'name: valid\ndependencies:\n  path: any\n');
+
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'run',
+        'bin/dallow.dart',
+        'analyze',
+        '-r',
+        root.path,
+        '--format',
+        'json',
+      ]);
+      expect(result.exitCode, 1, reason: '${result.stderr}');
+      expect(result.stderr, isNot(contains('Unhandled exception')));
+      expect(result.stderr, isNot(contains('#0')));
+      final report =
+          jsonDecode(result.stdout as String) as Map<String, Object?>;
+      final findings = (report['findings']! as List<Object?>)
+          .cast<Map<String, Object?>>();
+      final errors = findings.where((f) => f['kind'] == 'unparseable-pubspec');
+      expect(errors.map((f) => f['package']), ['.', 'bad']);
+      for (final error in errors) {
+        expect(error['message'], contains('Invalid UTF-8'));
+        expect(error['severity'], 'error');
+      }
+      final unused = findings.singleWhere(
+        (f) => f['kind'] == 'unused-dependency',
+      );
+      expect(unused['package'], 'valid');
+      expect(unused['symbol'], 'path');
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 
   test('an invalid member does not prevent analysis of its siblings', () async {
     write('bad', 'name: bad\ndescription: has: colon\n');

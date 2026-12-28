@@ -4,6 +4,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:checked_yaml/checked_yaml.dart';
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/util/dart_files.dart';
+import 'package:dallow/src/util/pubspec.dart';
 import 'package:path/path.dart' as p;
 import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:yaml/yaml.dart';
@@ -53,7 +54,7 @@ class DependencyCheck {
 
     final Pubspec pubspec;
     try {
-      pubspec = Pubspec.parse(pubspecFile.readAsStringSync());
+      pubspec = readPubspec(pubspecFile);
     } on ParsedYamlException catch (error) {
       final cause = error.innerError;
       final span = cause is YamlException ? cause.span : error.yamlNode?.span;
