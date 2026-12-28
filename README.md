@@ -360,7 +360,9 @@ The health message also shows the total size of reported duplicate blocks
 (counting each group once), the number of dead symbols and the highest
 measured complexity, even when a penalty rounds to zero. The peak includes
 suppressed functions. JSON exposes these counts and both penalties under
-`inputs` on the `project-health` finding.
+`inputs` on the `project-health` finding. Both outputs omit counts for
+checks that did not run, including dead code and duplication when using
+`dallow complexity`.
 
 ## Use as a library
 

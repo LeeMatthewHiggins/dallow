@@ -104,16 +104,22 @@ class ComplexityResult {
   /// The declared functions, methods and constructors measured.
   int get declaredFunctionCount => functions.where((f) => !f.isClosure).length;
 
-  Finding healthFinding({required Iterable<Finding> otherFindings}) {
+  Finding healthFinding({
+    required Iterable<Finding> otherFindings,
+    bool measuredDuplication = true,
+    bool measuredDeadCode = true,
+  }) {
     final weighted = _weightedFindings(otherFindings);
     final inputs = HealthInputs(
-      duplicateTokens: otherFindings.fold<int>(
-        0,
-        (sum, f) => sum + (f.duplicateTokens ?? 0),
-      ),
-      deadSymbols: otherFindings
-          .where((f) => f.kind == CheckKind.deadCode)
-          .length,
+      duplicateTokens: !measuredDuplication
+          ? null
+          : otherFindings.fold<int>(
+              0,
+              (sum, f) => sum + (f.duplicateTokens ?? 0),
+            ),
+      deadSymbols: !measuredDeadCode
+          ? null
+          : otherFindings.where((f) => f.kind == CheckKind.deadCode).length,
       peakComplexity: functions.fold<int>(
         0,
         (peak, f) => math.max(peak, f.complexity),

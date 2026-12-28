@@ -57,19 +57,24 @@ final class HealthInputs {
     required this.findingsPenalty,
   });
 
-  final int duplicateTokens;
-  final int deadSymbols;
+  final int? duplicateTokens;
+  final int? deadSymbols;
   final int peakComplexity;
   final int complexityPenalty;
   final int findingsPenalty;
 
-  String get summary =>
-      ' $duplicateTokens duplicate tokens, $deadSymbols dead symbols, '
-      'peak complexity $peakComplexity.';
+  String get summary {
+    final measurements = [
+      if (duplicateTokens != null) '$duplicateTokens duplicate tokens',
+      if (deadSymbols != null) '$deadSymbols dead symbols',
+      'peak complexity $peakComplexity',
+    ];
+    return " ${measurements.join(', ')}.";
+  }
 
   Map<String, int> toJson() => {
-    'duplicateTokens': duplicateTokens,
-    'deadSymbols': deadSymbols,
+    'duplicateTokens': ?duplicateTokens,
+    'deadSymbols': ?deadSymbols,
     'peakComplexity': peakComplexity,
     'complexityPenalty': complexityPenalty,
     'findingsPenalty': findingsPenalty,
