@@ -178,7 +178,10 @@ class FunctionComplexity {
 /// The resolved symbol graph for a single package, plus the file-level import
 /// graph used for circular-dependency detection.
 class CodeGraph {
-  CodeGraph._(this.rootPath);
+  CodeGraph._(this.rootPath, this._onExternalReference);
+
+  final void Function(Element element, {required bool exported})?
+  _onExternalReference;
 
   final String rootPath;
 
@@ -225,7 +228,14 @@ class CodeGraph {
   ///
   /// [sdkPath] overrides Dart SDK discovery; when omitted the SDK is located
   /// via [resolveSdkPath]. Throws [SdkNotFoundException] when none is found.
-  static Future<CodeGraph> build(String rootPath, {String? sdkPath}) async {
+  /// [onExternalReference] collects references and public re-exports outside
+  /// this graph for a recursive dead-code check.
+  static Future<CodeGraph> build(
+    String rootPath, {
+    String? sdkPath,
+    void Function(Element element, {required bool exported})?
+    onExternalReference,
+  }) async {
     final sdk = sdkPath ?? resolveSdkPath();
     if (sdk == null) {
       throw const SdkNotFoundException(
@@ -234,7 +244,7 @@ class CodeGraph {
       );
     }
 
-    final graph = CodeGraph._(rootPath);
+    final graph = CodeGraph._(rootPath, onExternalReference);
     final collection = AnalysisContextCollection(
       includedPaths: [rootPath],
       sdkPath: sdk,
@@ -471,7 +481,11 @@ class CodeGraph {
 
     for (final element in library.exportNamespace.definedNames2.values) {
       final node = ownerOf(element);
-      if (node != null) _exportedApi.add(node);
+      if (node != null) {
+        _exportedApi.add(node);
+      } else {
+        _onExternalReference?.call(element, exported: true);
+      }
     }
   }
 
@@ -888,6 +902,10 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
     if (referenced == null) return;
     final memberTarget = _graph.memberNodeOf(referenced);
     final topLevelTarget = _graph.ownerOf(referenced);
+    if (memberTarget == null && topLevelTarget == null) {
+      _graph._onExternalReference?.call(referenced, exported: false);
+      return;
+    }
 
     final from = _current;
     if (from == null) {

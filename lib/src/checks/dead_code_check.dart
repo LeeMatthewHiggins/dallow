@@ -5,6 +5,7 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/graph/code_graph.dart';
+import 'package:dallow/src/workspace/sibling_references.dart';
 
 /// Flags symbols — both top-level declarations and class members — that are
 /// unreachable from any entrypoint.
@@ -38,15 +39,21 @@ import 'package:dallow/src/graph/code_graph.dart';
 /// The check is deliberately conservative: a false "dead member" is worse than
 /// a miss, so anything reachable through inheritance or an annotation is kept.
 class DeadCodeCheck {
-  const DeadCodeCheck({this.isEntry, this.usedAnnotations = const {}});
+  const DeadCodeCheck({
+    this.isEntry,
+    this.usedAnnotations = const {},
+    this.siblings,
+  });
 
   final bool Function(String relativePath)? isEntry;
   final Set<String> usedAnnotations;
+  final SiblingReferences? siblings;
 
   List<Finding> run(CodeGraph graph) {
     final participants = _inheritanceParticipants(graph);
     final surface = _PublicSurface(graph);
     final reachable = _reachableFrom(graph, participants, surface);
+    siblings?.watch(graph, reachable);
 
     return [
       ..._topLevelFindings(graph, reachable),
@@ -157,6 +164,7 @@ class DeadCodeCheck {
       ),
       ...graph.exportedApi,
       ...graph.unownedReferences,
+      ...?siblings?.roots(graph),
       if (usedAnnotations.isNotEmpty) ..._annotationRoots(graph),
       ...graph.memberNodes.where(
         (m) =>

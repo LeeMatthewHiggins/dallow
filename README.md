@@ -360,8 +360,12 @@ Identical filenames in sibling packages cannot suppress one another.
 Each package gets its own report entries and score. It uses its own
 `dallow.yaml` if present, falling back to the workspace file. The root
 sets `fail-on` for the combined run. Use `--config` to apply one file to
-every member. Check sibling packages before removing code, since dallow
-analyses each package separately.
+every member.
+
+In a recursive run, dallow follows references between workspace members,
+including calls from a sibling's tests and imports of `package:other/src/…`.
+Run `pub get` first so those imports resolve to the local packages.
+A single-package run sees only that package's callers.
 
 #### Select packages
 
