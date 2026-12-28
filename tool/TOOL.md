@@ -27,9 +27,11 @@ and generate any missing source files.
 The path defaults to the working directory. Use `--version` to see the
 dallow and analyzer versions in the binary.
 
-| Command | What it checks |
+| Command | Purpose |
 | --- | --- |
 | `analyze` | All enabled checks and the overall health score |
+| `init` | Create a commented `dallow.yaml` and refuse to overwrite an existing file |
+| `config` | Print the effective YAML settings, their source and flag overrides |
 | `fix` | Preview or apply safe edits to simple dependencies and private declarations in one package |
 | `dead-code` | Unreachable symbols, members and whole files |
 | `deps` | Unused, missing or misplaced dependencies |
@@ -82,6 +84,10 @@ called externally. In `overrides`, each item pairs `files` globs with
 `rules`. The last match for each kind wins. Flags take precedence.
 Set `dead-code.used-annotations` to names such as `RoutePage` or `injectable`
 to keep annotated declarations and all members of annotated types.
+
+Use `config [path]` with the same settings flags to inspect them.
+An explicit `--config` wins over the package file and workspace fallback.
+Use `config -r` to see each member with the shared workspace gate.
 Use `// dallow-ignore: <kind>` on a finding's line or the line above it
 to suppress that kind. A bare `// dallow-ignore` suppresses all kinds.
 Use `// dallow-ignore-file: circular-import` anywhere in the reported file
@@ -155,7 +161,7 @@ README and add this Markdown.
 | --- | --- |
 | `0` | The command completed and any gates passed |
 | `1` | A gate failed or files changed during `fix` |
-| `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
+| `64` | Invalid arguments, configuration, Git ref or baseline, or a badge or config write failure |
 | `69` | No Dart SDK found at runtime |
 | `70` | Unexpected analysis failure. See stderr for the path and error |
 | `78` | Unresolved source. Run `pub get` and check imports, exports and generated files |

@@ -25,6 +25,8 @@ checks and scoring work.
 
 ```sh
 dallow analyze [path]      # every check (default path: current directory)
+dallow init [path]         # create a starter dallow.yaml
+dallow config [path]       # print resolved YAML settings and their source
 dallow fix [path] --dry-run # preview fixes without changing files
 dallow dead-code [path]    # unreachable symbols and members
 dallow deps [path]         # pubspec.yaml against actual imports
@@ -198,6 +200,14 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 Settings that should persist belong in `dallow.yaml` at the package root.
 Flags override it. Every key is optional, and an unknown key is an error.
 
+Use `dallow init` to create a commented starter. An existing file is left
+untouched and the command exits `64`. Run `dallow config` with the same
+settings flags as the check to see their effect. `--config` selects a file,
+otherwise the package file takes priority over the workspace file.
+Declared pub and melos members inherit that fallback even when checked
+directly. `dallow config -r` shows each member with the shared workspace
+`fail-on` and duplication threshold.
+
 ```yaml
 exclude:
   - lib/l10n/**
@@ -256,7 +266,7 @@ Use it only for a reviewed exception.
 | --- | --- |
 | `0` | The command completed and any gates passed |
 | `1` | A gate failed or files changed during `fix` |
-| `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
+| `64` | Invalid arguments, configuration, Git ref or baseline, or a badge or config write failure |
 | `69` | No Dart SDK found |
 | `70` | Unexpected analysis failure. See stderr for the path and error |
 | `78` | Unresolved source. Run `pub get` and check the reported paths |

@@ -12,6 +12,8 @@ Future<void> main(List<String> args) async {
           'Check Dart and Flutter packages and measure project health.',
         )
         ..addCommand(_AnalyzeCommand())
+        ..addCommand(_InitCommand())
+        ..addCommand(_ConfigCommand())
         ..addCommand(_FixCommand())
         ..addCommand(_DeadCodeCommand())
         ..addCommand(_DepsCommand())
@@ -77,18 +79,22 @@ class _Overrides {
   final int? maxCognitive;
   final bool? reportGenerated;
   final bool? duplicationIncludesTests;
+
+  DallowConfig apply(DallowConfig config) => config.overriddenBy(
+    maxCycleSize: maxCycleSize,
+    minBlockSize: minBlockSize,
+    minLines: minLines,
+    maxComplexity: maxComplexity,
+    maxCognitive: maxCognitive,
+    reportGenerated: reportGenerated,
+    duplicationIncludesTests: duplicationIncludesTests,
+  );
 }
 
-abstract class _CheckCommand extends Command<int> {
-  _CheckCommand() {
+/// Parse and resolve settings the same way for inspection and analysis.
+abstract class _ConfiguredCommand extends Command<int> {
+  _ConfiguredCommand() {
     argParser
-      ..addOption(
-        'format',
-        abbr: 'f',
-        allowed: ReportFormat.values.map((format) => format.flag),
-        defaultsTo: 'console',
-        help: 'Choose a report format. Use SARIF 2.1.0 for code scanning.',
-      )
       ..addOption(
         'fail-on',
         allowed: ['error', 'warning', 'info', 'never'],
@@ -111,23 +117,6 @@ abstract class _CheckCommand extends Command<int> {
         'max-cycle-size',
         valueHelp: 'files',
         help: 'Skip import cycles larger than this number of files.',
-      )
-      ..addOption(
-        'changed-since',
-        valueHelp: 'ref',
-        help:
-            'Keep files changed in <ref>...HEAD, plus package-wide and '
-            'pubspec.yaml findings.',
-      )
-      ..addOption(
-        'baseline',
-        valueHelp: 'file',
-        help: 'Hide findings recorded in this JSON baseline.',
-      )
-      ..addOption(
-        'write-baseline',
-        valueHelp: 'file',
-        help: 'Save all current findings as a JSON baseline and exit 0.',
       )
       ..addFlag(
         'include-tests',
@@ -167,18 +156,6 @@ abstract class _CheckCommand extends Command<int> {
             'Report functions above this cognitive complexity '
             '(default $defaultMaxCognitive).',
       )
-      ..addFlag(
-        'report-unused-ignores',
-        negatable: false,
-        help: 'Report dallow-ignore comments that suppressed nothing.',
-      )
-      ..addFlag(
-        'allow-unresolved',
-        negatable: false,
-        help:
-            'Continue with warnings for unresolved source. Dead code and '
-            'cycle results may be unreliable.',
-      )
       ..addMultiOption(
         'workspace',
         valueHelp: 'name-or-glob',
@@ -202,26 +179,27 @@ abstract class _CheckCommand extends Command<int> {
       );
   }
 
-  Set<Check> get checks;
+  @override
+  String get invocation => 'dallow $name [path] [options]';
+
+  bool get _supportsThreshold => true;
 
   bool get _recursive =>
       (argResults!['recursive'] as bool) ||
       argResults!.wasParsed('workspace') ||
       argResults!.wasParsed('changed-workspaces');
 
-  @override
-  String get invocation => 'dallow $name [path] [options]';
-
-  /// Only a full analysis produces a score suitable for a project badge.
-  File? get badge => null;
-
-  Future<Hotspots?> _hotspots(String root, ReportFormat format) async => null;
+  Future<int> _run(String root);
 
   @override
   Future<int> run() async {
     final rest = argResults!.rest;
     final root = p.normalize(p.absolute(rest.isEmpty ? '.' : rest.first));
     try {
+      if (rest.length > 1) throw _UsageError('Expected one package path.');
+      if (!Directory(root).existsSync()) {
+        throw _UsageError('No such directory: $root');
+      }
       return await _run(root);
     } on Object catch (error) {
       return switch (error) {
@@ -246,7 +224,8 @@ abstract class _CheckCommand extends Command<int> {
       RegExp(r'[\r\n]+'),
       ' ',
     );
-    if (argResults!['format'] == 'json') {
+    if (argParser.options.containsKey('format') &&
+        argResults!['format'] == 'json') {
       stdout.writeln(
         jsonEncode({
           'error': {
@@ -265,16 +244,174 @@ abstract class _CheckCommand extends Command<int> {
     return exitCode;
   }
 
-  Future<int> _run(String root) async {
-    if (!Directory(root).existsSync()) {
-      throw _UsageError('No such directory: $root');
+  double? _duplicationThreshold(DallowConfig config) {
+    final raw = argResults!['threshold'] as String?;
+    if (raw == null) return config.duplicationThreshold;
+    if (!_supportsThreshold) {
+      throw _UsageError('Use --threshold with analyze or duplication.');
     }
+    final limit = double.tryParse(raw);
+    if (limit != null && limit >= 0 && limit <= DuplicationStats.maxPercent) {
+      return limit;
+    }
+    throw _UsageError('--threshold must be a percentage from 0 to 100.');
+  }
+
+  /// The settings given as flags, each null when its flag is absent so the
+  /// configured value applies.
+  _Overrides _overrides() => _Overrides(
+    maxCycleSize: _threshold(
+      'max-cycle-size',
+      minimum: minCycleSize,
+      belowMinimum:
+          'the smallest possible cycle; a lower value would '
+          'skip every cycle and disable the check',
+    ),
+    minBlockSize: _threshold(
+      'min-block-size',
+      minimum: minDuplicateBlockSize,
+      belowMinimum: 'smaller matches are too noisy to gate reliably',
+    ),
+    minLines: _threshold('min-lines', minimum: defaultDuplicateLines),
+    maxComplexity: _threshold(
+      'max-complexity',
+      minimum: minComplexityThreshold,
+    ),
+    maxCognitive: _threshold('max-cognitive', minimum: minComplexityThreshold),
+    reportGenerated: _enabledOrNull('include-generated'),
+    duplicationIncludesTests: _enabledOrNull('include-tests'),
+  );
+
+  /// The integer given for [option], or null when the option is absent.
+  int? _threshold(
+    String option, {
+    required int minimum,
+    String? belowMinimum,
+  }) {
+    final raw = argResults![option] as String?;
+    if (raw == null) return null;
+    final value = int.tryParse(raw);
+    if (value == null) {
+      throw _UsageError('--$option must be an integer: $raw');
+    }
+    if (value < minimum) {
+      final reason = belowMinimum == null ? '' : ' ($belowMinimum)';
+      throw _UsageError('--$option must be at least $minimum$reason.');
+    }
+    return value;
+  }
+
+  /// True when the on/off [flag] was passed, else null so the configured
+  /// value applies.
+  bool? _enabledOrNull(String flag) =>
+      (argResults![flag] as bool) ? true : null;
+
+  /// The gate threshold: the `--fail-on` flag, else the configured value,
+  /// else `error`.
+  FailOn _failOn(DallowConfig config) {
+    final flag = argResults!['fail-on'] as String?;
+    if (flag != null) return FailOn.values.byName(flag);
+    return config.failOn ?? FailOn.error;
+  }
+
+  String? get _explicitPath {
+    final path = argResults!['config'] as String?;
+    return path == null ? null : p.normalize(p.absolute(path));
+  }
+
+  String? _configPath(String root, {String? fallbackRoot}) =>
+      _explicitPath ??
+      DallowConfig.pathForPackage(root, fallbackRoot: fallbackRoot);
+
+  DallowConfig _readConfig(String? path) =>
+      path == null ? DallowConfig.defaults : DallowConfig.fromFile(path);
+
+  Future<WorkspaceDiscovery> _discover(String root) async {
+    final discovery = discoverWorkspace(root);
+    if (discovery.packageRoots.isEmpty) {
+      throw _UsageError(
+        'No packages found under $root. Looked for melos.yaml packages, a '
+        'pub workspace (pubspec.yaml with a workspace: list), then any '
+        'nested pubspec.yaml.',
+      );
+    }
+    final ref = argResults!['changed-workspaces'] as String?;
+    return selectWorkspace(
+      root,
+      discovery,
+      patterns: argResults!['workspace'] as List<String>,
+      changedFiles: ref == null
+          ? null
+          : await changedFilesSince(
+              ref,
+              packageRoot: root,
+              includeDeleted: true,
+            ),
+    );
+  }
+}
+
+abstract class _CheckCommand extends _ConfiguredCommand {
+  _CheckCommand() {
+    argParser
+      ..addOption(
+        'format',
+        abbr: 'f',
+        allowed: ReportFormat.values.map((format) => format.flag),
+        defaultsTo: 'console',
+        help: 'Choose a report format. Use SARIF 2.1.0 for code scanning.',
+      )
+      ..addOption(
+        'changed-since',
+        valueHelp: 'ref',
+        help:
+            'Keep files changed in <ref>...HEAD, plus package-wide and '
+            'pubspec.yaml findings.',
+      )
+      ..addOption(
+        'baseline',
+        valueHelp: 'file',
+        help: 'Hide findings recorded in this JSON baseline.',
+      )
+      ..addOption(
+        'write-baseline',
+        valueHelp: 'file',
+        help: 'Save all current findings as a JSON baseline and exit 0.',
+      )
+      ..addFlag(
+        'report-unused-ignores',
+        negatable: false,
+        help: 'Report dallow-ignore comments that suppressed nothing.',
+      )
+      ..addFlag(
+        'allow-unresolved',
+        negatable: false,
+        help:
+            'Continue with warnings for unresolved source. Dead code and '
+            'cycle results may be unreliable.',
+      );
+  }
+
+  Set<Check> get checks;
+
+  @override
+  bool get _supportsThreshold => checks.contains(Check.duplication);
+
+  /// Only a full analysis produces a score suitable for a project badge.
+  File? get badge => null;
+
+  Future<Hotspots?> _hotspots(String root, ReportFormat format) async => null;
+
+  @override
+  Future<int> _run(String root) async {
     final badgeFile = badge;
     final format = ReportFormat.values.firstWhere(
       (f) => f.flag == argResults!['format'],
     );
     final hotspots = await _hotspots(root, format);
-    final explicitConfig = _explicitConfig();
+    final explicitConfig = _explicitPath == null
+        ? null
+        : _readConfig(_explicitPath);
     final rootConfig = explicitConfig ?? DallowConfig.forPackage(root);
     final overrides = _overrides();
     _validateBoundaries(rootConfig);
@@ -298,15 +435,7 @@ abstract class _CheckCommand extends Command<int> {
             hotspots: hotspots,
             allowUnresolved: _allowUnresolved,
             duplicationStats: duplication,
-            config: rootConfig.overriddenBy(
-              maxCycleSize: overrides.maxCycleSize,
-              minBlockSize: overrides.minBlockSize,
-              minLines: overrides.minLines,
-              maxComplexity: overrides.maxComplexity,
-              maxCognitive: overrides.maxCognitive,
-              reportGenerated: overrides.reportGenerated,
-              duplicationIncludesTests: overrides.duplicationIncludesTests,
-            ),
+            config: overrides.apply(rootConfig),
           );
 
     // --write-baseline short-circuits the gate: capture all current findings
@@ -354,19 +483,6 @@ abstract class _CheckCommand extends Command<int> {
     return exitCodeFor(gated, failOn: _failOn(rootConfig));
   }
 
-  double? _duplicationThreshold(DallowConfig config) {
-    final raw = argResults!['threshold'] as String?;
-    if (raw == null) return config.duplicationThreshold;
-    if (!checks.contains(Check.duplication)) {
-      throw _UsageError('Use --threshold with analyze or duplication.');
-    }
-    final limit = double.tryParse(raw);
-    if (limit != null && limit >= 0 && limit <= DuplicationStats.maxPercent) {
-      return limit;
-    }
-    throw _UsageError('--threshold must be a percentage from 0 to 100.');
-  }
-
   void _writeBadge(File file, List<Finding> findings) {
     final health = findings.map((f) => f.health).nonNulls.singleOrNull;
     if (health == null) {
@@ -400,50 +516,6 @@ abstract class _CheckCommand extends Command<int> {
 
   bool get _allowUnresolved => argResults!['allow-unresolved'] as bool;
 
-  /// The settings given as flags, each null when its flag is absent so the
-  /// configured value applies.
-  _Overrides _overrides() => _Overrides(
-    maxCycleSize: _threshold(
-      'max-cycle-size',
-      minimum: minCycleSize,
-      belowMinimum:
-          'the smallest possible cycle; a lower value would '
-          'skip every cycle and disable the check',
-    ),
-    minBlockSize: _threshold(
-      'min-block-size',
-      minimum: minDuplicateBlockSize,
-      belowMinimum: 'smaller matches are too noisy to gate reliably',
-    ),
-    minLines: _threshold('min-lines', minimum: defaultDuplicateLines),
-    maxComplexity: _threshold(
-      'max-complexity',
-      minimum: minComplexityThreshold,
-    ),
-    maxCognitive: _threshold('max-cognitive', minimum: minComplexityThreshold),
-    reportGenerated: _enabledOrNull('include-generated'),
-    duplicationIncludesTests: _enabledOrNull('include-tests'),
-  );
-
-  /// The integer given for [option], or null when the option is absent.
-  int? _threshold(
-    String option, {
-    required int minimum,
-    String? belowMinimum,
-  }) {
-    final raw = argResults![option] as String?;
-    if (raw == null) return null;
-    final value = int.tryParse(raw);
-    if (value == null) {
-      throw _UsageError('--$option must be an integer: $raw');
-    }
-    if (value < minimum) {
-      final reason = belowMinimum == null ? '' : ' ($belowMinimum)';
-      throw _UsageError('--$option must be at least $minimum$reason.');
-    }
-    return value;
-  }
-
   Future<List<Finding>> _analyzeWorkspace(
     String root,
     DallowConfig? explicitConfig,
@@ -451,27 +523,7 @@ abstract class _CheckCommand extends Command<int> {
     Hotspots? hotspots,
     DuplicationStats? duplication,
   ) async {
-    var discovery = discoverWorkspace(root);
-    if (discovery.packageRoots.isEmpty) {
-      throw _UsageError(
-        'No packages found under $root. Looked for melos.yaml packages, a '
-        'pub workspace (pubspec.yaml with a workspace: list), then any '
-        'nested pubspec.yaml.',
-      );
-    }
-    final ref = argResults!['changed-workspaces'] as String?;
-    discovery = selectWorkspace(
-      root,
-      discovery,
-      patterns: argResults!['workspace'] as List<String>,
-      changedFiles: ref == null
-          ? null
-          : await changedFilesSince(
-              ref,
-              packageRoot: root,
-              includeDeleted: true,
-            ),
-    );
+    final discovery = await _discover(root);
     // Informational, on stderr so stdout stays clean for json/markdown.
     stderr.writeln(
       'Scanning ${discovery.packageRoots.length} packages '
@@ -504,26 +556,6 @@ abstract class _CheckCommand extends Command<int> {
     return _ExitCode.success;
   }
 
-  /// True when the on/off [flag] was passed, else null so the configured
-  /// value applies.
-  bool? _enabledOrNull(String flag) =>
-      (argResults![flag] as bool) ? true : null;
-
-  /// The configuration named by `--config`, or null when the flag is absent
-  /// and each package's own `dallow.yaml` applies.
-  DallowConfig? _explicitConfig() {
-    final path = argResults!['config'] as String?;
-    return path == null ? null : DallowConfig.fromFile(path);
-  }
-
-  /// The gate threshold: the `--fail-on` flag, else the configured value,
-  /// else `error`.
-  FailOn _failOn(DallowConfig config) {
-    final flag = argResults!['fail-on'] as String?;
-    if (flag != null) return FailOn.values.byName(flag);
-    return config.failOn ?? FailOn.error;
-  }
-
   /// Inline directives are already applied in each package's own namespace.
   Future<List<Finding>> _applyGate(List<Finding> findings, String root) async {
     final filters = <FindingFilter>[];
@@ -554,6 +586,170 @@ abstract class _CheckCommand extends Command<int> {
       ...findings.where((f) => f.kind == CheckKind.unusedIgnore),
     ];
   }
+}
+
+class _InitCommand extends Command<int> {
+  @override
+  String get name => 'init';
+
+  @override
+  String get description => 'Create a commented ${DallowConfig.fileName}.';
+
+  @override
+  String get invocation => 'dallow init [path]';
+
+  @override
+  int run() {
+    final paths = argResults!.rest;
+    if (paths.length > 1) usageException('Expected one package path.');
+    final file = File(p.join(paths.firstOrNull ?? '.', DallowConfig.fileName));
+    try {
+      file
+        ..createSync(exclusive: true)
+        ..writeAsStringSync(
+          _configurationYaml(
+            DallowConfig.defaults,
+            failOn: FailOn.error,
+            threshold: null,
+          ),
+        );
+      stdout.writeln('Created ${file.path}');
+      return _ExitCode.success;
+    } on FileSystemException catch (e) {
+      final reason = file.existsSync() ? 'already exists' : e.message;
+      stderr.writeln('Cannot create ${file.path}: $reason.');
+      return _ExitCode.usage;
+    }
+  }
+}
+
+class _ConfigCommand extends _ConfiguredCommand {
+  @override
+  String get name => 'config';
+
+  @override
+  String get description =>
+      'Print the effective YAML settings and their source without analysing.';
+
+  @override
+  Future<int> _run(String root) async {
+    final rootPath = _configPath(root);
+    final gate = _readConfig(rootPath);
+    final overrides = _overrides();
+    final failOn = _failOn(gate);
+    final threshold = _duplicationThreshold(gate);
+    final recursive = _recursive;
+    final packages = recursive ? (await _discover(root)).packageRoots : [root];
+    final flags = _flags;
+    final documents = <String>[];
+    for (final package in packages) {
+      final path = recursive
+          ? _configPath(package, fallbackRoot: root)
+          : rootPath;
+      final config = path == rootPath ? gate : _readConfig(path);
+      final output = StringBuffer()
+        ..writeln('# Package: ${_source(p.relative(package, from: root))}')
+        ..writeln('# Source: ${_source(path)}');
+      if (recursive && path != rootPath) {
+        output.writeln(
+          '# Workspace fail-on and threshold: ${_source(rootPath)}',
+        );
+      }
+      if (flags.isNotEmpty) output.writeln('# Overrides: $flags');
+      output.write(
+        _configurationYaml(
+          overrides.apply(config),
+          failOn: failOn,
+          threshold: threshold,
+        ),
+      );
+      documents.add(output.toString());
+    }
+    stdout.write(documents.join('---\n'));
+    return _ExitCode.success;
+  }
+
+  String _source(String? path) =>
+      path?.replaceAll(RegExp(r'[\r\n]'), ' ') ?? 'built-in defaults';
+
+  String get _flags => argResults!.options
+      .where(argResults!.wasParsed)
+      .where((key) => key != 'config' && key != 'recursive')
+      .map((key) => '--$key')
+      .join(', ');
+}
+
+/// Use a single, round-trippable representation for the starter and the
+/// resolved settings. JSON string lists are also valid YAML flow sequences.
+String _configurationYaml(
+  DallowConfig config, {
+  required FailOn failOn,
+  required double? threshold,
+}) {
+  final rules = {
+    for (final rule in config.rules.entries) rule.key.id: rule.value.name,
+  };
+  return '''
+# Choose the lowest severity that fails a run (error, warning, info or never).
+fail-on: ${failOn.name}
+# Set individual rules to error, warning, info or off.
+rules: ${jsonEncode(rules)}
+# Hide findings in matching paths, for example ["lib/legacy/**"].
+exclude: ${jsonEncode(config.exclude)}
+${_extraConfigurationYaml(config)}
+generated:
+  report: ${config.reportGenerated}
+  patterns: ${jsonEncode(config.generatedPatterns)}
+dependencies:
+  ignore: ${jsonEncode(config.ignoredDependencies.toList())}
+circular:
+  max-cycle-size: ${config.maxCycleSize}  # null includes every cycle
+duplication:
+  min-block-size: ${config.minBlockSize ?? defaultDuplicateBlockSize}  # tokens
+  min-lines: ${config.minLines ?? defaultDuplicateLines}
+  threshold: $threshold  # percentage from 0 to 100, or null for no limit
+  include-tests: ${config.duplicationIncludesTests}
+  exclude: ${jsonEncode(config.duplicationExclude)}
+complexity:
+  max-complexity: ${config.maxComplexity ?? defaultMaxComplexity}
+  max-cognitive: ${config.maxCognitive ?? defaultMaxCognitive}
+''';
+}
+
+String _extraConfigurationYaml(DallowConfig config) {
+  final lines = [
+    'entry: ${jsonEncode(config.entry)}',
+    'dead-code:',
+    '  used-annotations: ${jsonEncode(config.usedAnnotations.toList())}',
+    if (config.overrides.isEmpty) 'overrides: []' else 'overrides:',
+  ];
+  for (final item in config.overrides) {
+    final levels = {
+      for (final rule in item.rules.entries) rule.key.id: rule.value.name,
+    };
+    lines
+      ..add('  - files: ${jsonEncode(item.files)}')
+      ..add('    rules: ${jsonEncode(levels)}');
+  }
+
+  // An absent section disables boundaries. A null value is invalid.
+  final policy = config.boundaries;
+  if (policy != null) {
+    lines.add('boundaries:');
+    if (policy.isFeatureFirst) {
+      lines.add('  preset: feature-first');
+    } else if (identical(policy, BoundaryConfig.layered)) {
+      lines.add('  preset: layered');
+    } else {
+      final targets = {
+        for (final rule in policy.rules.entries) rule.key: rule.value.toList(),
+      };
+      lines
+        ..add('  zones: ${jsonEncode(policy.zones)}')
+        ..add('  rules: ${jsonEncode(targets)}');
+    }
+  }
+  return lines.join('\n');
 }
 
 class _FixCommand extends Command<int> {

@@ -131,7 +131,6 @@ bool _mentionsPackage(String path, String text, String name) {
 const _manifest = 'pubspec.yaml';
 const List<String> _settings = [
   _manifest,
-  DallowConfig.fileName,
   'analysis_options.yaml',
   'build.yaml',
   'l10n.yaml',
@@ -157,6 +156,7 @@ const List<String> _settings = [
   for (final path in [
     ...paths,
     for (final name in _settings) p.join(root, name),
+    ?DallowConfig.pathForPackage(root),
   ]) {
     if (FileSystemEntity.typeSync(path, followLinks: false) ==
         FileSystemEntityType.file) {

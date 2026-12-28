@@ -10,6 +10,8 @@ void main() {
   const agentsPath = 'AGENTS.md';
   const commands = [
     'analyze',
+    'init',
+    'config',
     'fix',
     'dead-code',
     'deps',
