@@ -97,6 +97,8 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 | `dead-code` | A symbol no entrypoint reaches | Verify usage before removal |
 | `unparseable-pubspec` | Invalid package manifest | Fix the reported `pubspec.yaml` and rerun the skipped package |
 | `unused-dependency` | Declared in `pubspec.yaml` with no detected import | Check for tools, assets and conditional imports before removal |
+| `unused-dev-dependency` | A dev dependency with no detected use | Check for builders, lints and CLI tools before removal |
+| `test-only-dependency` | A regular dependency used only outside `lib/` and `bin/` | Check for runtime uses before moving to `dev_dependencies` |
 | `missing-dependency` | Imported, not declared | Add it to `pubspec.yaml` |
 | `misplaced-dependency` | A dev-dependency imported from `lib/` | Move it to `dependencies` |
 | `circular-import` | A cycle of imports or exports | Check for barrel files before changing the imports |

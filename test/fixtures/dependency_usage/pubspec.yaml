@@ -1,0 +1,33 @@
+name: dependency_usage
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  runtime: any
+  command: any
+  on_web: any
+  only_tests: any
+  only_tools: any
+  never_used: any
+  plugin: any
+  plugin_web: any
+
+dev_dependencies:
+  test: any
+  unused_dev: any
+  # These tools appear in the pinned reference projects. None needs a
+  # source import to enable its builders, CLI or analyzer configuration.
+  bloc_lint: any
+  build_config: any
+  build_runner: any
+  build_version: any
+  build_web_compilers: any
+  dart_flutter_team_lints: any
+  dependency_validator: any
+  flutter_lints: any
+  freezed: any
+  icons_launcher: any
+  json_serializable: any
+  very_good_analysis: any

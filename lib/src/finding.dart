@@ -3,6 +3,8 @@ enum CheckKind {
   deadCode('dead-code'),
   unparseablePubspec('unparseable-pubspec'),
   unusedDependency('unused-dependency'),
+  unusedDevDependency('unused-dev-dependency'),
+  testOnlyDependency('test-only-dependency'),
   missingDependency('missing-dependency'),
   misplacedDependency('misplaced-dependency'),
   circularImport('circular-import'),

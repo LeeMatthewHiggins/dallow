@@ -296,9 +296,11 @@ members and fields of FFI `Struct` and `Union` types.
 
 ### Dependencies, cycles and duplication
 
-- The **dependency check** compares import and export directives with
-  `pubspec.yaml`. It exempts some tools and federated plugin implementations.
-  Check conditional imports, tools and assets before removing a dependency.
+- The **dependency check** compares imports and exports, including conditional
+  alternatives, with `pubspec.yaml`. Dependencies used only in tests, examples
+  or tools usually belong in `dev_dependencies`. dallow recognises common
+  generators, lint rules and federated plugin implementations. List other
+  packages used without imports under `dependencies.ignore`.
 - **Circular imports** are groups of files that reach one another through imports
   or exports. Check barrel files when a group is large.
 - **Duplication** compares token sequences, ignoring directives and
@@ -315,6 +317,8 @@ Use these IDs in `rules`, inline comments and scripts.
 | `dead-code` | Warning | An unreachable declaration or member |
 | `unparseable-pubspec` | Error | Invalid `pubspec.yaml`. dallow skips this package and continues with the others |
 | `unused-dependency` | Warning | A regular dependency with no detected use |
+| `unused-dev-dependency` | Warning | A dev dependency with no detected use |
+| `test-only-dependency` | Warning | A regular dependency used only outside `lib/` and `bin/` |
 | `missing-dependency` | Error | An imported package absent from the manifest |
 | `misplaced-dependency` | Warning | A dev dependency used under `lib/` |
 | `circular-import` | Warning | A group of files that import or export one another |

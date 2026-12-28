@@ -85,6 +85,11 @@ If `analyze` or `deps` finds an invalid `pubspec.yaml`, it reports an
 `unparseable-pubspec` error and skips that package. Recursive scans continue
 with the remaining packages.
 
+The dependency check warns about unused dev dependencies
+(`unused-dev-dependency`) and regular dependencies used only outside
+`lib/` and `bin/` (`test-only-dependency`). Set their severity under
+`rules`. Use `dependencies.ignore` for extra tools used without imports.
+
 ### Score badge
 
 ```sh

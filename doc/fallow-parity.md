@@ -14,7 +14,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | --- | --- | --- |
 | Dead code | Partial | No unused-file kind, no per-kind filters |
 | Generated code and entrypoints | Partial | Annotation-driven entrypoints beyond `vm:entry-point` |
-| Dependency hygiene | Partial | No unused dev-dependency or test-only checks |
+| Dependency hygiene | Partial | No check for unlisted binaries |
 | Circular imports | Partial | No package-level cycles in a workspace |
 | Duplication | Partial | One normalisation mode, no percentage gate |
 | Configuration file | Partial | No `extends`, no per-path overrides, no `init` |
@@ -73,8 +73,8 @@ routes or dependency-injection registrations before code generation.
 | `unused-dependency` | `unused-dependency` | Yes |
 | `unlisted-dependency` | `missing-dependency` | Yes |
 | `dev-dependency-in-production` | `misplaced-dependency` | Yes |
-| `unused-dev-dependency` | None | No |
-| `test-only-dependency` | None | No |
+| `unused-dev-dependency` | `unused-dev-dependency` | Yes |
+| `test-only-dependency` | `test-only-dependency` | Yes |
 | `unlisted-binary` | No check for `executables:` | No |
 | `ignoreDependencies` config | `dependencies.ignore` | Yes |
 | pnpm catalog and override rules, `type-only-dependency` | Not applicable to Dart | — |
