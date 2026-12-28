@@ -21,11 +21,11 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Complexity and health | Partial | No cognitive complexity, churn analysis or minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
-| Output formats | Partial | No compact, Code Climate or PR-comment formats |
+| Output formats | Partial | No compact or PR-comment formats |
 | Monorepos | Partial | One graph per package |
 | Auto-fix | No | |
 | Architecture boundaries | No | |
-| Editor, agent and CI integrations | Partial | Agent skill and SARIF reports available, no editor plugin or dedicated CI action |
+| Editor, agent and CI integrations | Partial | No editor plugin or dedicated CI action |
 | Inspection commands | No | No `list`, `explain`, `trace` or `inspect` |
 
 ## Where dallow is ahead
@@ -163,8 +163,9 @@ and Flutter projects with the default settings.
 | --- | --- | --- |
 | `human`, `json`, `markdown`, `sarif` | `console`, `json`, `markdown`, `sarif` | Yes |
 | `compact` | None | No |
-| `codeclimate` for GitLab Code Quality | None | No |
-| `github-annotations`, `github-summary`, PR and MR comment formats | None | No |
+| `codeclimate` for GitLab Code Quality | `--format codeclimate` | Yes |
+| `github-annotations` | `--format github-annotations` | Yes |
+| `github-summary`, PR and MR comment formats | None | No |
 | `badge` | `analyze --badge <file.svg>` writes the badge alongside the normal report | Yes |
 | `--output-file`, `--quiet`, `--summary`, `--group-by` | Redirect stdout to save the report | No |
 | Stable `finding_id`, `actions[]` and `next_steps` in JSON | Stable kind IDs, severity, message and optional location fields. Health findings include `score` and `grade` | Partial |
@@ -230,8 +231,8 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 
 | fallow | dallow | Status |
 | --- | --- | --- |
-| GitHub Action (`fallow-rs/fallow@v3`) | SARIF upload documented in the README | Partial |
-| GitLab CI template | None | No |
+| GitHub Action (`fallow-rs/fallow@v3`) | Annotations and SARIF upload documented in the README | Partial |
+| GitLab CI template | [Example GitLab job](../README.md#gitlab-code-quality) | Partial |
 | LSP server and VS Code extension | None | No |
 | MCP server (`fallow-mcp`) | None | No |
 | Git and agent hooks (`fallow hooks install`) | [Coding agent skill](../skills/dallow/SKILL.md) available without hooks | No |
@@ -258,8 +259,7 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 6. **Architecture boundaries** with layered and feature-first presets.
 7. **Cognitive complexity and hotspots.** Churn multiplied by complexity is
    fallow's most actionable health output.
-8. **CI formats.** Add `github-annotations` and `codeclimate`, plus a published
-   GitHub Action wrapping the SARIF flow.
+8. **CI integration.** Publish a GitHub Action wrapping the SARIF flow.
 9. **Cross-package analysis.** Track symbols used only by sibling packages,
    including references from their tests.
 10. **Editor and agent integrations.** An `analysis_server_plugin` would
