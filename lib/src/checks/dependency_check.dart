@@ -39,6 +39,23 @@ const _toolingPackages = {
   'riverpod_generator',
 };
 
+// These development tools can run without an import. Keep checking them
+// when listed as regular dependencies, for example mockito in tests.
+const _devTools = {
+  'auto_route_generator',
+  'coverage',
+  'drift_dev',
+  'envied_generator',
+  'ffigen',
+  'go_router_builder',
+  'hive_generator',
+  'mockito',
+};
+
+// Pub can run build hooks when consumers install a package, without
+// resolving that package's dev_dependencies.
+const _runtimeDirectories = {'lib', 'bin', 'hook', 'web'};
+
 /// Federated-plugin suffixes. A platform implementation (`<base>_web`,
 /// `<base>_android`, …) or the shared interface (`<base>_platform_interface`)
 /// is pulled in so the right code is bundled per platform, but is never
@@ -112,7 +129,7 @@ class DependencyCheck {
     for (final path in listDartFiles(rootPath)) {
       final relative = p.relative(path, from: rootPath);
       final underLib = isUnderLib(relative);
-      final runtime = underLib || p.split(relative).first == 'bin';
+      final runtime = _runtimeDirectories.contains(p.split(relative).first);
       for (final name in _importedPackages(path)) {
         uses.anywhere.add(name);
         if (underLib) uses.lib.add(name);
@@ -149,6 +166,7 @@ class DependencyCheck {
     for (final name in dependencies) {
       if (usedAnywhere.contains(name) ||
           _toolingPackages.contains(name) ||
+          (dev && _devTools.contains(name)) ||
           _isFederatedImplementation(name, dependencies)) {
         continue;
       }
@@ -179,7 +197,8 @@ class DependencyCheck {
         kind: CheckKind.testOnlyDependency,
         severity: Severity.warning,
         message:
-            "Dependency '$name' is only used outside lib/ and bin/. "
+            "Dependency '$name' is only used outside lib/, bin/, hook/ "
+            'and web/. '
             'Consider moving it to dev_dependencies.',
         file: 'pubspec.yaml',
         symbol: name,

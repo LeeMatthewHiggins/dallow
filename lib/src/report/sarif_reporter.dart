@@ -123,7 +123,8 @@ const _ruleDescriptions = <CheckKind, String>{
   CheckKind.unusedDependency:
       'A dependency declared in pubspec.yaml that is never imported.',
   CheckKind.unusedDevDependency: 'A dev dependency with no detected use.',
-  CheckKind.testOnlyDependency: 'A dependency used only outside lib/ and bin/.',
+  CheckKind.testOnlyDependency:
+      'A dependency used only outside lib/, bin/, hook/ and web/.',
   CheckKind.missingDependency:
       'A package imported in code but absent from pubspec.yaml.',
   CheckKind.misplacedDependency:

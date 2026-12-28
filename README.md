@@ -318,7 +318,7 @@ Use these IDs in `rules`, inline comments and scripts.
 | `unparseable-pubspec` | Error | Invalid `pubspec.yaml`. dallow skips this package and continues with the others |
 | `unused-dependency` | Warning | A regular dependency with no detected use |
 | `unused-dev-dependency` | Warning | A dev dependency with no detected use |
-| `test-only-dependency` | Warning | A regular dependency used only outside `lib/` and `bin/` |
+| `test-only-dependency` | Warning | A regular dependency used only outside `lib/`, `bin/`, `hook/` and `web/` |
 | `missing-dependency` | Error | An imported package absent from the manifest |
 | `misplaced-dependency` | Warning | A dev dependency used under `lib/` |
 | `circular-import` | Warning | A group of files that import or export one another |
