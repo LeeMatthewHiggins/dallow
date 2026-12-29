@@ -9,6 +9,7 @@ import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/gate/suppression.dart';
 import 'package:dallow/src/graph/code_graph.dart';
 import 'package:dallow/src/workspace/package_discovery.dart';
+import 'package:dallow/src/workspace/sibling_references.dart';
 import 'package:path/path.dart' as p;
 
 /// Thrown when the symbol graph has holes — files or directives the analyzer
@@ -117,18 +118,7 @@ Future<List<Finding>> analyze(
     allowUnresolved: allowUnresolved,
   );
 
-  // Check the manifest before resolving the graph. A broken package cannot
-  // be scored reliably, but should not prevent analysis of its siblings.
-  final dependencies = run.dependencyFindings();
-  if (dependencies.any((f) => f.kind == CheckKind.unparseablePubspec)) {
-    return _applyRules(dependencies, run.scope).toList();
-  }
-  final findings = [
-    ...await run.graphFindings(),
-    ...dependencies,
-    ...run.duplicationFindings(),
-  ];
-  return run.finish(_applyRules(findings, run.scope).toList(), ignores);
+  return run.execute(ignores);
 }
 
 /// One package's analysis: the requested checks, run under resolved settings.
@@ -138,6 +128,7 @@ class _AnalysisRun {
     required this.checks,
     required this.settings,
     required this.allowUnresolved,
+    this.siblings,
   }) : scope = SourceScope(root: root, config: settings);
 
   final String root;
@@ -145,6 +136,7 @@ class _AnalysisRun {
   final DallowConfig settings;
   final bool allowUnresolved;
   final SourceScope scope;
+  final SiblingReferences? siblings;
 
   ComplexityResult? _complexity;
   Iterable<String> _resolvedFiles = const [];
@@ -179,12 +171,30 @@ class _AnalysisRun {
     ];
   }
 
+  Future<List<Finding>> execute(IgnoreMode ignores) async {
+    // Check the manifest before resolving the graph. A broken package cannot
+    // be scored reliably, but should not prevent analysis of its siblings.
+    final dependencies = dependencyFindings();
+    if (dependencies.any((f) => f.kind == CheckKind.unparseablePubspec)) {
+      return _applyRules(dependencies, scope).toList();
+    }
+    final findings = [
+      ...await graphFindings(),
+      ...dependencies,
+      ...duplicationFindings(),
+    ];
+    return finish(_applyRules(findings, scope).toList(), ignores);
+  }
+
   /// Findings of the checks that need the resolved symbol graph, which is
   /// built once and only when one of them is requested.
   Future<List<Finding>> graphFindings() async {
     if (!checks.any((c) => c.needsGraph)) return const [];
 
-    final graph = await CodeGraph.build(root);
+    final graph = await CodeGraph.build(
+      root,
+      onExternalReference: siblings?.record,
+    );
     _resolvedFiles = graph.imports.keys;
     if (graph.resolutionProblems.isNotEmpty && !allowUnresolved) {
       throw UnresolvedSourceException(graph.resolutionProblems);
@@ -195,6 +205,7 @@ class _AnalysisRun {
         ...DeadCodeCheck(
           isEntry: scope.isEntry,
           usedAnnotations: settings.usedAnnotations,
+          siblings: siblings,
         ).run(graph).where(scope.reportsFinding),
       if (checks.contains(Check.circularImports))
         ...const CircularImportCheck()
@@ -296,6 +307,8 @@ Finding _unresolvedFinding(ResolutionProblem problem) => Finding(
 ///
 /// Each package is analysed with [config] when given; otherwise with its own
 /// `dallow.yaml`, falling back to the one at the workspace [root].
+/// Resolved references from sibling packages seed dead-code reachability,
+/// including references made from another member's tests.
 Future<List<Finding>> analyzeWorkspace(
   String root, {
   Set<Check> checks = Check.all,
@@ -312,22 +325,41 @@ Future<List<Finding>> analyzeWorkspace(
   final normalisedRoot = p.normalize(p.absolute(root));
   final resolved = discovery ?? discoverWorkspace(normalisedRoot);
 
+  final siblings =
+      checks.contains(Check.deadCode) && resolved.packageRoots.length > 1
+      ? SiblingReferences(normalisedRoot)
+      : null;
+
+  Future<List<Finding>> analyzeMember(String packageRoot) {
+    final base =
+        config ??
+        DallowConfig.forPackage(packageRoot, fallbackRoot: normalisedRoot);
+    return _AnalysisRun(
+      root: packageRoot,
+      checks: checks,
+      allowUnresolved: allowUnresolved,
+      siblings: siblings,
+      settings: base.overriddenBy(
+        maxCycleSize: maxCycleSize,
+        minBlockSize: minBlockSize,
+        maxComplexity: maxComplexity,
+        reportGenerated: reportGenerated,
+        duplicationIncludesTests: duplicationIncludesTests,
+      ),
+    ).execute(ignores);
+  }
+
+  // The first pass sees every outgoing reference regardless of reachability.
+  // Revisit only earlier packages with a newly referenced declaration, so
+  // transitive uses, file grouping and health scores are recomputed together.
+  final results = {
+    for (final dir in resolved.packageRoots) dir: await analyzeMember(dir),
+  };
   final aggregated = <Finding>[];
   for (final packageRoot in resolved.packageRoots) {
-    final findings = await analyze(
-      packageRoot,
-      checks: checks,
-      ignores: ignores,
-      maxCycleSize: maxCycleSize,
-      minBlockSize: minBlockSize,
-      maxComplexity: maxComplexity,
-      allowUnresolved: allowUnresolved,
-      reportGenerated: reportGenerated,
-      duplicationIncludesTests: duplicationIncludesTests,
-      config:
-          config ??
-          DallowConfig.forPackage(packageRoot, fallbackRoot: normalisedRoot),
-    );
+    final findings = siblings?.revisit.contains(packageRoot) ?? false
+        ? await analyzeMember(packageRoot)
+        : results[packageRoot]!;
     final relative = p.relative(packageRoot, from: normalisedRoot);
     final label = relative == '.' ? '.' : p.split(relative).join('/');
     for (final finding in findings) {

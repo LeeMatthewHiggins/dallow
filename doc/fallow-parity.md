@@ -22,7 +22,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
 | Output formats | Partial | No compact or PR-comment formats |
-| Monorepos | Partial | One graph per package |
+| Monorepos | Partial | Per-package graphs share resolved references for dead-code checks |
 | Auto-fix | No | |
 | Architecture boundaries | No | |
 | Editor, agent and CI integrations | Partial | No editor plugin |
@@ -175,7 +175,7 @@ and Flutter projects with the default settings.
 | fallow | dallow | Status |
 | --- | --- | --- |
 | Workspace discovery (npm, pnpm, Yarn, Bun, Deno) | melos, pub workspaces, nested pubspecs via `-r` | Yes |
-| One module graph across all packages | One graph per package | Partial |
+| One module graph across all packages | Per-package graphs share resolved references for dead-code checks | Partial |
 | `--workspace <name or glob>` | `--workspace` with repeatable include and exclude patterns | Yes |
 | `--changed-workspaces <ref>` | `--changed-workspaces <ref>` | Yes |
 | `--group-by package` | Findings carry a `package` field | Yes |
@@ -252,9 +252,7 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 6. **Architecture boundaries** with layered and feature-first presets.
 7. **Cognitive complexity and hotspots.** Churn multiplied by complexity is
    fallow's most actionable health output.
-8. **Cross-package analysis.** Track symbols used only by sibling packages,
-   including references from their tests.
-9. **Editor and agent integrations.** An `analysis_server_plugin` would
+7. **Editor and agent integrations.** An `analysis_server_plugin` would
     surface findings in Dart IDEs. An MCP server could complement the
     existing coding agent skill.
 

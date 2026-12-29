@@ -63,6 +63,10 @@ and `--baseline`. Unmatched `--workspace` patterns exit `64` and list
 available packages. If no selected member changed, `--changed-workspaces`
 exits `0`. A baseline written after a scan covers only the selected members.
 
+With `-r`, the dead-code check follows references from selected siblings,
+including their tests. Run `pub get` first and check the full workspace
+before deleting a symbol.
+
 A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Use `entry` globs for files
 called externally. In `overrides`, each item pairs `files` globs with
