@@ -30,7 +30,7 @@ dallow deps [path]         # pubspec.yaml against actual imports
 dallow circular [path]     # import cycles
 dallow boundaries [path]   # import and export rules from dallow.yaml
 dallow duplication [path]  # duplicated token blocks
-dallow complexity [path]   # cyclomatic complexity and a complexity-only score
+dallow complexity [path]   # cyclomatic and cognitive complexity
 ```
 
 Use `--format json` for machine-readable reports. Progress goes to stderr.
@@ -179,7 +179,8 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 | `--since` | Git date for hotspot history (default six months ago) |
 | `--min-commits` | Minimum commits per hotspot (default 1) |
 | `--top` | Maximum hotspots to show (default 10) |
-| `--max-complexity` | Complexity limit (default 10) |
+| `--max-complexity` | Cyclomatic complexity limit (default 10) |
+| `--max-cognitive` | Cognitive complexity limit (default 15). Affects findings and CI only |
 | `--min-block-size` | Minimum duplicated block, in tokens (default 50) |
 | `--min-lines` | Minimum line span for each copy (default 1) |
 | `--threshold` | Fail when `summary.duplicationPercent` exceeds this limit (0–100), even with `--fail-on never` |
@@ -215,6 +216,7 @@ duplication:
   exclude: [lib/data/**]
 complexity:
   max-complexity: 15
+  max-cognitive: 20
 ```
 
 Set `boundaries.preset` to `layered` or `feature-first` for a standard

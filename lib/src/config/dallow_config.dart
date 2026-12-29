@@ -94,6 +94,7 @@ class DallowConfig {
     this.duplicationExclude = const [],
     this.duplicationIncludesTests = false,
     this.maxComplexity,
+    this.maxCognitive,
   });
 
   /// Parses the YAML [content] of a configuration file. [source] names the
@@ -177,6 +178,7 @@ class DallowConfig {
   final bool duplicationIncludesTests;
 
   final int? maxComplexity;
+  final int? maxCognitive;
 
   /// Returns this configuration with each non-null argument replacing the
   /// configured value — how a command-line flag takes precedence.
@@ -185,6 +187,7 @@ class DallowConfig {
     int? minBlockSize,
     int? minLines,
     int? maxComplexity,
+    int? maxCognitive,
     bool? reportGenerated,
     bool? duplicationIncludesTests,
   }) => DallowConfig(
@@ -206,6 +209,7 @@ class DallowConfig {
     duplicationIncludesTests:
         duplicationIncludesTests ?? this.duplicationIncludesTests,
     maxComplexity: maxComplexity ?? this.maxComplexity,
+    maxCognitive: maxCognitive ?? this.maxCognitive,
   );
 }
 
@@ -235,6 +239,7 @@ abstract final class _Keys {
   static const includeTests = 'include-tests';
   static const complexity = 'complexity';
   static const maxComplexity = 'max-complexity';
+  static const maxCognitive = 'max-cognitive';
 
   static const Set<String> topLevel = {
     boundaries,
@@ -285,6 +290,7 @@ class _ConfigParser {
     });
     final complexity = _subsection(root, _Keys.complexity, {
       _Keys.maxComplexity,
+      _Keys.maxCognitive,
     });
 
     return DallowConfig(
@@ -315,6 +321,11 @@ class _ConfigParser {
       maxComplexity: _int(
         complexity,
         _Keys.maxComplexity,
+        min: minComplexityThreshold,
+      ),
+      maxCognitive: _int(
+        complexity,
+        _Keys.maxCognitive,
         min: minComplexityThreshold,
       ),
     );

@@ -35,7 +35,7 @@ dallow and analyzer versions in the binary.
 | `circular` | Import and export cycles |
 | `boundaries` | Configured import and export rules |
 | `duplication` | Repeated token blocks |
-| `complexity` | Cyclomatic complexity and a complexity-only score |
+| `complexity` | Cyclomatic and cognitive complexity. Only cyclomatic complexity affects the score |
 
 ### Flags
 
@@ -62,6 +62,7 @@ dallow and analyzer versions in the binary.
 | `--min-commits` | Minimum commits per hotspot | 1 |
 | `--top` | Maximum number of hotspots | 10 |
 | `--max-complexity` | Report functions above this cyclomatic complexity | `10` |
+| `--max-cognitive` | Report functions above this cognitive complexity (`complexity.max-cognitive`) | `15` |
 | `--allow-unresolved` | Continue with warnings for unresolved source | off |
 | `--report-unused-ignores` | Report `dallow-ignore` comments that suppressed nothing | off |
 

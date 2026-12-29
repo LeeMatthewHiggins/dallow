@@ -120,7 +120,7 @@ const _ruleDescriptions = <CheckKind, String>{
       'A dependency crosses a forbidden boundary or a file has no zone.',
   CheckKind.duplicateCode: 'A duplicated block of Dart tokens.',
   CheckKind.highComplexity:
-      'A function whose cyclomatic complexity exceeds the threshold.',
+      'A function above its cyclomatic or cognitive complexity limit.',
   CheckKind.unresolvedSource:
       'A file or internal import the analyzer could not resolve, leaving a '
       'hole in the symbol graph.',

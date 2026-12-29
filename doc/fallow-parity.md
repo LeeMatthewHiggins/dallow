@@ -18,7 +18,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Circular imports | Partial | No package-level cycles in a workspace |
 | Duplication | Partial | One normalisation mode, fixed minimum of two copies |
 | Configuration file | Partial | No `extends` or `init` |
-| Complexity and health | Partial | No cognitive complexity or minimum score gate |
+| Complexity and health | Partial | No minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
 | Output formats | Partial | No compact or PR-comment formats |
@@ -115,7 +115,7 @@ and Flutter projects with the default settings.
 | fallow | dallow | Status |
 | --- | --- | --- |
 | Cyclomatic complexity, `--max-cyclomatic` (default 20) | `--max-complexity` (default 10) | Yes |
-| Cognitive complexity, `--max-cognitive` | None | No |
+| Cognitive complexity, `--max-cognitive` | [`--max-cognitive`](../README.md#complexity) (default 15) | Yes |
 | CRAP score, coverage input (`--coverage`) | None | No |
 | `long-file`, unit-size limit | None | No |
 | Health score 0–100 with letter grade | [Score and grade](../README.md#health-score) based on complexity and finding density | Partial |
@@ -251,7 +251,7 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 4. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
    unused private top-level symbols, with `--dry-run` for review.
 5. **Additional architecture presets** for other directory layouts.
-6. **Cognitive complexity.** Measure the effort needed to follow a function.
+6. **Minimum score gate.** Allow projects to set a target score.
 7. **Editor and agent integrations.** An `analysis_server_plugin` would
     surface findings in Dart IDEs. An MCP server could complement the
     existing coding agent skill.

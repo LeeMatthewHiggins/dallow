@@ -64,6 +64,7 @@ class _Overrides {
     required this.minBlockSize,
     required this.minLines,
     required this.maxComplexity,
+    required this.maxCognitive,
     required this.reportGenerated,
     required this.duplicationIncludesTests,
   });
@@ -72,6 +73,7 @@ class _Overrides {
   final int? minBlockSize;
   final int? minLines;
   final int? maxComplexity;
+  final int? maxCognitive;
   final bool? reportGenerated;
   final bool? duplicationIncludesTests;
 }
@@ -156,6 +158,13 @@ abstract class _CheckCommand extends Command<int> {
         help:
             'Report functions above this cyclomatic complexity '
             '(default $defaultMaxComplexity).',
+      )
+      ..addOption(
+        'max-cognitive',
+        valueHelp: 'limit',
+        help:
+            'Report functions above this cognitive complexity '
+            '(default $defaultMaxCognitive).',
       )
       ..addFlag(
         'report-unused-ignores',
@@ -293,6 +302,7 @@ abstract class _CheckCommand extends Command<int> {
               minBlockSize: overrides.minBlockSize,
               minLines: overrides.minLines,
               maxComplexity: overrides.maxComplexity,
+              maxCognitive: overrides.maxCognitive,
               reportGenerated: overrides.reportGenerated,
               duplicationIncludesTests: overrides.duplicationIncludesTests,
             ),
@@ -411,6 +421,7 @@ abstract class _CheckCommand extends Command<int> {
       'max-complexity',
       minimum: minComplexityThreshold,
     ),
+    maxCognitive: _threshold('max-cognitive', minimum: minComplexityThreshold),
     reportGenerated: _enabledOrNull('include-generated'),
     duplicationIncludesTests: _enabledOrNull('include-tests'),
   );
@@ -482,6 +493,7 @@ abstract class _CheckCommand extends Command<int> {
       minLines: overrides.minLines,
       duplicationStats: duplication,
       maxComplexity: overrides.maxComplexity,
+      maxCognitive: overrides.maxCognitive,
       allowUnresolved: _allowUnresolved,
       reportGenerated: overrides.reportGenerated,
       duplicationIncludesTests: overrides.duplicationIncludesTests,
@@ -701,7 +713,8 @@ class _ComplexityCommand extends _CheckCommand {
   String get name => 'complexity';
 
   @override
-  String get description => 'Measure cyclomatic complexity and project health.';
+  String get description =>
+      'Measure cyclomatic and cognitive complexity and project health.';
 
   @override
   Set<Check> get checks => {Check.complexity};

@@ -104,7 +104,8 @@ over `dallow.yaml`.
 | `--since <date>` | Start of the hotspot window, using a Git date | 6 months ago |
 | `--min-commits <count>` | Minimum commits per hotspot | 1 |
 | `--top <count>` | Maximum number of hotspots | 10 |
-| `--max-complexity` | Report functions above this limit (minimum 1) | 10 |
+| `--max-complexity` | Cyclomatic complexity limit (minimum 1) | 10 |
+| `--max-cognitive` | Cognitive complexity limit (minimum 1) | 15 |
 | `--min-block-size` | Minimum repeated block size in tokens (minimum 4) | 50 |
 | `--min-lines` | Minimum number of lines each copy must span | 1 |
 | `--threshold <percent>` | Exit `1` above this duplication percentage (0–100) | Off |
@@ -361,6 +362,7 @@ duplication:
   exclude: [lib/data/**]
 complexity:
   max-complexity: 15
+  max-cognitive: 20
 ```
 
 - A blank `exclude`, `generated.patterns`, `dependencies.ignore` or
@@ -540,6 +542,26 @@ members and fields of FFI `Struct` and `Union` types.
   copies in other files. Use `--include-tests` to scan `test/`,
   `integration_test/` and `test_driver/` for repeated blocks.
 
+### Complexity
+
+`dallow complexity . --max-complexity 10 --max-cognitive 15` reports
+functions that exceed either limit. Each finding names the exceeded
+metric and shows both values. Reaching twice either limit is an error.
+
+Cyclomatic complexity counts paths through the code. Cognitive complexity
+measures how many decisions you have to keep in mind at once. It starts
+at zero. Branches, loops, catches and switches cost one point plus their
+nesting depth. A switch costs the same regardless of its case count.
+An `else` or `else if` adds one point, including in collection literals.
+For branches and loops, nesting increases inside the body. Conditions
+stay at the outer depth. Each run of `&&` or `||` costs one, so
+`a && b && c` costs one and `a && b || c` costs two.
+
+Three nested `if` statements cost six cognitive points (1 + 2 + 3).
+Three independent checks with early returns cost three. Closures are
+measured separately. Cognitive complexity affects the CI gate, while the
+[health score](#health-score) keeps its original cyclomatic calculation.
+
 ### Finding kinds
 
 Use these IDs in `rules`, inline comments and scripts.
@@ -557,7 +579,7 @@ Use these IDs in `rules`, inline comments and scripts.
 | `circular-import` | Warning | A group of files that import or export one another |
 | `boundary-violation` | Warning | A forbidden dependency or a file outside every [zone](#architecture-boundaries) |
 | `duplicate-code` | Warning | A repeated token block |
-| `high-complexity` | Warning or error | A function above the complexity limit |
+| `high-complexity` | Warning or error | A function above either complexity limit |
 | `project-health` | Info | The package score and grade |
 | `unresolved-source` | Warning | A resolution problem with `--allow-unresolved` |
 | `unused-ignore` | Info | A redundant suppression with `--report-unused-ignores` |
@@ -574,7 +596,7 @@ including a complexity penalty. The function still counts towards package
 size. Baselines and `--changed-since` filter the report after scoring, so
 the badge still reflects the whole package.
 
-**Complexity costs up to 60 points.** Each function, method, constructor
+**Cyclomatic complexity costs up to 60 points.** Each function, method, constructor
 or closure starts at 1. Branches, loops, switch cases, catch clauses and
 the operators `&&`, `||`, `?:` and `??` add to its complexity. A body over
 the limit counts once. At twice the limit or more it counts twice and
