@@ -69,8 +69,11 @@ enum Check {
 
 /// How inline suppression comments affect the result of an analysis.
 enum IgnoreMode {
-  /// Keep the original findings for callers such as baseline writers.
+  /// Keep the original findings and score.
   raw,
+
+  /// Record all findings but use the same score as a normal analysis.
+  baseline,
 
   /// Apply directives in each package before combining its results.
   apply,
@@ -174,8 +177,16 @@ class _AnalysisRun {
         ignoredLocations: {for (final f in ignored) (f.file!, f.line!)},
       );
     }
+    final visible = directives.apply(findings);
+    final scored = withHealth(visible);
+    if (mode == IgnoreMode.baseline) {
+      return [
+        ...findings,
+        ...scored.where((f) => f.kind == CheckKind.projectHealth),
+      ];
+    }
     return [
-      ...withHealth(directives.apply(findings)),
+      ...scored,
       if (mode == IgnoreMode.reportUnused) ...directives.unusedFindings,
     ];
   }

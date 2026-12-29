@@ -514,7 +514,7 @@ abstract class _CheckCommand extends _ConfiguredCommand {
   }
 
   IgnoreMode get _ignores {
-    if (argResults!['write-baseline'] != null) return IgnoreMode.raw;
+    if (argResults!['write-baseline'] != null) return IgnoreMode.baseline;
     return argResults!['report-unused-ignores'] as bool
         ? IgnoreMode.reportUnused
         : IgnoreMode.apply;

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Inline `dallow-ignore` comments remove matching findings and complexity
+  penalties from the health score and badge. Baselines and changed-file
+  filters still leave the score intact.
+
+### Breaking
+
+- `analyze` and `analyzeWorkspace` now default to `IgnoreMode.apply`.
+  Pass `ignores: IgnoreMode.raw` to retain the previous unfiltered results.
+
 ## 0.5.0 - 2026-12-28
 
 - `dallow analyze . --badge dallow.svg` writes a shareable SVG with the

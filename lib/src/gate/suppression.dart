@@ -161,7 +161,19 @@ class SuppressionScanner {
       final line = parsed.lineInfo.getLocation(comment.offset).lineNumber;
       final suffix = match.group(1);
       if (suffix == '-end') {
-        if (starts.isEmpty) continue;
+        if (starts.isEmpty) {
+          // Keep a non-matching directive so unused-ignore reports the
+          // orphan marker without hiding anything on the following line.
+          directives.add(
+            IgnoreDirective(
+              file: relative,
+              line: line,
+              kinds: null,
+              endLine: line - 1,
+            ),
+          );
+          continue;
+        }
         final index = starts.removeLast();
         final start = directives[index];
         directives[index] = IgnoreDirective(

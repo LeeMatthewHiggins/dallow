@@ -32,6 +32,16 @@ void main() {
     expect(results.where((f) => f.file == 'lib/src/child.dart'), isEmpty);
   });
 
+  test('keeps a library when the analyzer skips its live part', () async {
+    final results = await analyze(
+      p.absolute('test', 'fixtures', 'unused_file_excluded_part'),
+      checks: {Check.deadCode},
+    );
+    expect(results.single.kind, CheckKind.deadCode);
+    expect(results.single.file, 'lib/src/root.dart');
+    expect(results.single.symbol, 'dead');
+  });
+
   test('controls unused-file separately from dead-code', () async {
     final results = await analyze(
       fixture,

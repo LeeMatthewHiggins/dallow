@@ -12,6 +12,9 @@ if [[ "$UPLOAD" == true && "$FORMAT" != sarif ]]; then
   exit 64
 fi
 
+# Report paths are relative to the checkout even for nested projects.
+export DALLOW_GITHUB_PROJECT="$PROJECT"
+
 args=("$CHECK" "$GITHUB_WORKSPACE/$PROJECT" "--format=$FORMAT" "--fail-on=$FAIL_ON")
 if [[ -n "$REF" ]]; then args+=("--changed-since=$REF"); fi
 case "$RECURSIVE" in

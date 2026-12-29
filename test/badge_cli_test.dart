@@ -112,6 +112,36 @@ void main() {
       expect(previous.readAsStringSync(), 'old score');
     });
 
+    test('an unchanged score matches its baseline after ignores', () async {
+      final args = [
+        command,
+        'analyze',
+        p.absolute('test', 'fixtures', 'ignored_health'),
+        '--max-complexity',
+        '1',
+        '--fail-on',
+        'info',
+        '--format',
+        'json',
+      ];
+      Future<ProcessResult> check(String option) => Process.run(
+        Platform.resolvedExecutable,
+        [...args, option, 'baseline.json'],
+        workingDirectory: dir.path,
+      );
+      final saved = await check('--write-baseline');
+      expect(saved.exitCode, 0, reason: '${saved.stderr}');
+      final raw = Baseline.parse(file('baseline.json').readAsStringSync());
+      expect(raw.entries, hasLength(3));
+      final checked = await check('--baseline');
+      expect(
+        checked.exitCode,
+        0,
+        reason: '${checked.stdout} ${checked.stderr}',
+      );
+      expect(findings(checked), isEmpty);
+    });
+
     test('rejects --write-baseline before writing either file', () async {
       await expectUsageError(['--write-baseline', 'baseline.json']);
       expect(file('baseline.json').existsSync(), isFalse);

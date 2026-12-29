@@ -23,6 +23,12 @@ void main() {
     expect(findings.every((f) => f.severity == Severity.warning), isTrue);
   });
 
+  test('treats build hooks and web entrypoints as runtime uses', () async {
+    final symbols = (await check()).map((f) => f.symbol);
+    expect(symbols, isNot(contains('hooks')));
+    expect(symbols, isNot(contains('web')));
+  });
+
   test('keeps generators, lint rules and other non-imported tools', () async {
     final findings = await check();
     final unused = findings.where(
