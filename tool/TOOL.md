@@ -116,7 +116,7 @@ with the remaining packages.
 
 The dependency check warns about unused dev dependencies
 (`unused-dev-dependency`) and regular dependencies used only outside
-`lib/` and `bin/` (`test-only-dependency`). Set their severity under
+`lib/`, `bin/`, `hook/` and `web/` (`test-only-dependency`). Set their severity under
 `rules`. Use `dependencies.ignore` for extra tools used without imports.
 
 Use `complexity . --hotspots` in a Git checkout to prioritise frequently

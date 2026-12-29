@@ -416,6 +416,24 @@ void main() {
   group('duplication check', () {
     final duplicationFixture = p.absolute('test', 'fixtures', 'duplication');
 
+    test('groups three copies across files in stable file order', () async {
+      Future<List<Finding>> scan() => analyze(
+        p.absolute('test', 'fixtures', 'three_copies'),
+        checks: {Check.duplication},
+        minBlockSize: smallBlockSize,
+      );
+      final results = await scan();
+      final finding = results.single;
+      expect(finding.file, 'lib/apple.dart');
+      expect(finding.line, 1);
+      expect(
+        finding.message,
+        endsWith('at lib/apple.dart:1, lib/berry.dart:2, lib/cherry.dart:3.'),
+      );
+      final json = Reporter(ReportFormat.json);
+      expect(json.render(await scan()), json.render(results));
+    });
+
     test(
       'reports duplicated token blocks with every occurrence location',
       () async {

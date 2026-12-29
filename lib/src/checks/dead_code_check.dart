@@ -89,7 +89,7 @@ class DeadCodeCheck {
     }
     for (final MapEntry(key: path, value: nodes) in dead.entries) {
       if (live.contains(nodes.first.absolutePath) ||
-          _hasImplicitUses(nodes.first)) {
+          _hasImplicitUses(nodes.first, graph)) {
         yield* nodes.map(_topLevelFinding);
       } else {
         yield Finding(
@@ -105,11 +105,12 @@ class DeadCodeCheck {
     }
   }
 
-  bool _hasImplicitUses(CodeNode node) {
+  bool _hasImplicitUses(CodeNode node, CodeGraph graph) {
     final library = node.element.library;
     if (library == null) return true;
     if (library.firstFragment.source.fullName == node.absolutePath &&
-        library.exportedLibraries.isNotEmpty) {
+        (library.exportedLibraries.isNotEmpty ||
+            _hasSkippedPart(library, graph))) {
       return true;
     }
     return library.extensions.any(
@@ -117,6 +118,18 @@ class DeadCodeCheck {
           e.name == null &&
           e.firstFragment.libraryFragment.source.fullName == node.absolutePath,
     );
+  }
+
+  // An analyzer exclusion can omit a part from the graph even though its
+  // declarations are still visible through the library's public API.
+  bool _hasSkippedPart(LibraryElement library, CodeGraph graph) {
+    for (final fragment in library.fragments) {
+      for (final part in fragment.partIncludes) {
+        final path = part.includedFragment?.source.fullName;
+        if (path == null || !graph.imports.containsKey(path)) return true;
+      }
+    }
+    return false;
   }
 
   bool _isDeadMember(
@@ -195,6 +208,16 @@ class DeadCodeCheck {
   Iterable<CodeNode> _annotationRoots(CodeGraph graph) sync* {
     final annotated = graph.nodes.where((n) => _isAnnotated(n.element)).toSet();
     yield* annotated;
+    // Constructors and enum constants are represented by their enclosing
+    // type in the graph. Keep that type without exposing unrelated members.
+    for (final node in graph.nodes) {
+      final type = node.element;
+      if (type is! InterfaceElement) continue;
+      if (type.constructors.any(_isAnnotated) ||
+          (type is EnumElement && type.constants.any(_isAnnotated))) {
+        yield node;
+      }
+    }
     for (final member in graph.memberNodes) {
       final owner = member.owner;
       if (annotated.contains(owner)) {
