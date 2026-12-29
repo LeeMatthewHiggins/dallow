@@ -951,7 +951,7 @@ class _ComplexityCommand extends _CheckCommand {
         '--write-baseline.',
       );
     }
-    return Hotspots.fromGit(
+    return await Hotspots.fromGit(
       root,
       since: argResults!['since'] as String,
       minCommits:
