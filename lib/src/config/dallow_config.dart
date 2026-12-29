@@ -5,6 +5,7 @@ import 'package:dallow/src/checks/complexity_check.dart';
 import 'package:dallow/src/checks/duplication_check.dart';
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/gate.dart';
+import 'package:dallow/src/workspace/package_discovery.dart';
 import 'package:glob/glob.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
@@ -115,15 +116,36 @@ class DallowConfig {
 
   /// Reads the configuration of the package at [packageRoot].
   ///
-  /// Uses the package's own `dallow.yaml` when it has one, otherwise the one
-  /// at [fallbackRoot] (a workspace root shared by its member packages), and
-  /// otherwise [defaults].
+  /// Uses the package file, then the workspace file, then [defaults].
   factory DallowConfig.forPackage(String packageRoot, {String? fallbackRoot}) {
-    for (final root in [packageRoot, if (fallbackRoot != null) fallbackRoot]) {
-      final file = File(p.join(root, fileName));
-      if (file.existsSync()) return DallowConfig.fromFile(file.path);
+    final path = pathForPackage(packageRoot, fallbackRoot: fallbackRoot);
+    return path == null ? defaults : DallowConfig.fromFile(path);
+  }
+
+  /// The selected file or null for built-in defaults. A recursive run
+  /// supplies [fallbackRoot]. For a member analysed directly, only a
+  /// declared pub or melos workspace can supply a fallback.
+  static String? pathForPackage(String packageRoot, {String? fallbackRoot}) {
+    final local = _configPath(packageRoot);
+    if (local != null) return local;
+    if (fallbackRoot != null) return _configPath(fallbackRoot);
+    final root = p.normalize(p.absolute(packageRoot));
+    var dir = Directory(root);
+    while (dir.parent.path != dir.path) {
+      if (FileSystemEntity.typeSync(p.join(dir.path, '.git')) !=
+          FileSystemEntityType.notFound) {
+        break;
+      }
+      dir = dir.parent;
+      final path = _configPath(dir.path);
+      if (path != null && isWorkspaceMember(dir.path, root)) return path;
     }
-    return defaults;
+    return null;
+  }
+
+  static String? _configPath(String root) {
+    final file = File(p.join(root, fileName));
+    return file.existsSync() ? file.path : null;
   }
 
   /// The file dallow looks for at the root of a package.

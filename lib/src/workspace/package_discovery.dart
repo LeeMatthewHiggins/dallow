@@ -54,7 +54,20 @@ const _skippedDirs = {
 /// mirrored pubspecs are never treated as members.
 WorkspaceDiscovery discoverWorkspace(String root) {
   final normalisedRoot = p.normalize(p.absolute(root));
+  return _declaredWorkspace(normalisedRoot) ??
+      WorkspaceDiscovery(
+        DiscoveryStrategy.nested,
+        _findNestedPackages(normalisedRoot),
+      );
+}
 
+/// Whether [root] explicitly includes [packageRoot] as a pub or melos
+/// workspace member. Ancestor config lookup must not infer membership from
+/// an arbitrary nested directory.
+bool isWorkspaceMember(String root, String packageRoot) =>
+    _declaredWorkspace(root)?.packageRoots.contains(packageRoot) ?? false;
+
+WorkspaceDiscovery? _declaredWorkspace(String normalisedRoot) {
   final melos = File(p.join(normalisedRoot, 'melos.yaml'));
   if (melos.existsSync()) {
     final config = _melosGlobs(melos.readAsStringSync());
@@ -82,10 +95,7 @@ WorkspaceDiscovery discoverWorkspace(String root) {
     }
   }
 
-  return WorkspaceDiscovery(
-    DiscoveryStrategy.nested,
-    _findNestedPackages(normalisedRoot),
-  );
+  return null;
 }
 
 class _MelosConfig {

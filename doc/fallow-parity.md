@@ -17,7 +17,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Dependency hygiene | Partial | No check for unlisted binaries |
 | Circular imports | Partial | No package-level cycles in a workspace |
 | Duplication | Partial | One normalisation mode, fixed minimum of two copies |
-| Configuration file | Partial | No `extends` or `init` |
+| Configuration file | Partial | No `extends` |
 | Complexity and health | Partial | No minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
@@ -192,7 +192,8 @@ sections for duplication, health and boundaries. `fallow init` writes a
 starter file and `fallow config` prints the resolved result.
 
 dallow reads a `dallow.yaml` at the package root (or the file named by
-`--config`), falling back to the workspace root in a recursive run.
+`--config`), falling back to the workspace root in a recursive run or
+when checking a declared pub or melos member directly.
 
 | fallow | dallow | Status |
 | --- | --- | --- |
@@ -207,7 +208,8 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 | `extends` | None | No |
 | `ignoreExports`, `ignoreFindings` | `dallow-ignore` comments and baselines only | No |
 | `FALLOW_*` environment variables | None | No |
-| `fallow init`, `fallow config`, published JSON schema | None | No |
+| `fallow init`, `fallow config` | [`dallow init` and `dallow config`](../README.md#configuration) | Yes |
+| Published JSON schema | None | No |
 
 ### Commands
 
@@ -219,7 +221,7 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 | `audit`, `review` | `analyze --changed-since` | Partial |
 | `fix` with `--dry-run` | [`dallow fix --dry-run`](../README.md#preview-and-apply-fixes) | Partial |
 | `watch` | None | No |
-| `init`, `config`, `doctor` | None | No |
+| `init`, `config`, `doctor` | `init` and `config` | Partial |
 | `list` (entry points, files, workspaces) | None | No |
 | `explain <issue-type>` | None | No |
 | `trace`, `inspect`, `impact` | None | No |
@@ -245,7 +247,7 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 
 Ordered by how much each closes the gap for a typical Dart or Flutter team.
 
-1. **Configuration depth.** An `init` command that writes a starter `dallow.yaml`.
+1. **Configuration depth.** Inherit settings from a shared base file.
 2. **Framework support.** Presets for common routing and injection annotations.
 3. **Duplication settings.** A configurable minimum number of occurrences.
 4. **Auto-fix.** Extend coverage to more declaration and dependency forms.

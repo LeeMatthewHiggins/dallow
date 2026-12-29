@@ -78,6 +78,8 @@ Each command accepts a package path. Omit it to use the current directory.
 
 ```sh
 dallow analyze               # Run all enabled checks and score the package
+dallow init                  # Create a starter dallow.yaml
+dallow config                # Print the effective settings and their source
 dallow dead-code             # Find unreachable declarations and members
 dallow deps                  # Check dependencies against pubspec.yaml
 dallow circular              # Find cycles between files
@@ -234,9 +236,9 @@ quality:
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Checks passed, a baseline was written or `fix` completed |
+| `0` | The command completed and any gates passed |
 | `1` | A check failed, duplication exceeded its limit or files changed during `fix` |
-| `64` | Invalid command, path, configuration, Git ref or baseline, or a badge write failed |
+| `64` | Invalid command, path, configuration, Git ref or baseline, or a badge or config write failed |
 | `69` | No Dart SDK found. Put `dart` on `PATH` or set `DART_SDK` to the SDK root |
 | `70` | Unexpected analysis failure. See stderr for the path and error |
 | `78` | A source file, internal import or export, or declared dependency couldn't be resolved |
@@ -361,9 +363,19 @@ An unmatched start or end suppresses nothing. Pass
 
 ## Configuration
 
-All settings are optional. Save the ones your team needs in `dallow.yaml`
-at the package root. Unknown keys, invalid values and malformed globs
-cause exit `64`.
+```sh
+dallow init                      # Create dallow.yaml in the current directory
+dallow config                    # Inspect settings without running any checks
+dallow config packages/app --config ci.yaml --max-cognitive 12
+```
+
+`dallow init [path]` writes a commented starter with the default settings.
+It exits `64` if the file already exists. `dallow config [path]` prints
+YAML with the source file and any flags that override it. It uses the
+same settings as a check, including [workspace defaults](#monorepos).
+
+Every key is optional. Keep only the settings your team needs. Unknown
+keys, invalid values and malformed globs cause exit `64`.
 
 ```yaml
 exclude:
@@ -497,9 +509,18 @@ Inline suppressions and unused comments are matched within each member.
 Identical filenames in sibling packages cannot suppress one another.
 
 Each package gets its own report entries and score. It uses its own
-`dallow.yaml` if present, falling back to the workspace file. The root
-sets `fail-on` for the combined run. Use `--config` to apply one file to
-every member.
+`dallow.yaml` if present, falling back to the workspace file. This also
+works when checking a declared pub or melos member directly. Use
+`--config` to apply one file to every member.
+
+If CI checks a member directly, run `dallow config path/to/member` after
+upgrading. A member without its own file now inherits the workspace gate.
+For example, with `fail-on: info` at the root, a warning that previously
+passed now exits `1`. Use `--fail-on error` to keep the previous default.
+
+Run `dallow config -r .` to print a YAML document per package. The root
+sets `fail-on` and `duplication.threshold` for the combined run. The
+workspace selectors below also work with `config`.
 
 In a recursive run, dallow follows references between selected workspace
 members, including calls from a sibling's tests, conditional imports and
