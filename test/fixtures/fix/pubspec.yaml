@@ -1,0 +1,10 @@
+name: fix_fixture
+publish_to: none
+environment:
+  sdk: ^3.11.0
+dependencies:  # keep this comment
+  # above
+  collection: ^1.19.0 # remember why
+  # below
+dev_dependencies:
+  test: ^1.25.0

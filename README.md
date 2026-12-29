@@ -86,6 +86,38 @@ dallow duplication           # Find repeated blocks of Dart code
 dallow complexity            # Measure complexity and score it in isolation
 ```
 
+### Preview and apply fixes
+
+Run `dallow fix` on one package at a time. Review the diff before applying
+the edits, especially for dependencies used by tools or assets.
+
+```sh
+dallow fix . --dry-run       # Print a diff without writing any files
+dallow fix .                 # Apply the proposed changes
+dart pub get                 # Use flutter pub get for Flutter projects
+dart analyze
+dart test
+```
+
+The command removes unused dependencies with simple, one-line version
+constraints and unreferenced private functions, class methods and constants
+on their own lines. It never deletes whole files. It respects `dallow.yaml`
+and inline suppressions. It skips files with bare carriage returns and
+preserves LF and CRLF line endings.
+
+It keeps packages named in Flutter plugin declarations or in asset
+literals that remain after the edits.
+If linked Dart files, directories or configuration could hide imports,
+dallow leaves the manifest untouched. Use `dependencies.ignore` to protect
+other packages used outside Dart.
+
+dallow keeps public declarations and those with annotations or embedded
+comments. It skips generated files, libraries with parts or conditional
+imports, and files with unresolved imports.
+It checks proposed Dart edits in memory and skips a file if the change
+would introduce a diagnostic. If the package changes during analysis,
+rerun the command. Always review the resulting changes in version control.
+
 ### Options
 
 Run `dallow <command> --help` for command-specific help. Flags take precedence
@@ -202,8 +234,8 @@ quality:
 
 | Code | Meaning |
 | --- | --- |
-| `0` | No finding reached the threshold, or a baseline was written |
-| `1` | A finding reached the severity threshold or duplication exceeded its limit |
+| `0` | Checks passed, a baseline was written or `fix` completed |
+| `1` | A check failed, duplication exceeded its limit or files changed during `fix` |
 | `64` | Invalid command, path, configuration, Git ref or baseline, or a badge write failed |
 | `69` | No Dart SDK found. Put `dart` on `PATH` or set `DART_SDK` to the SDK root |
 | `70` | Unexpected analysis failure. See stderr for the path and error |

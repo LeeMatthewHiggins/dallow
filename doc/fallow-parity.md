@@ -23,7 +23,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Suppression | Partial | Line, file and range comments. No inventory command |
 | Output formats | Partial | No compact or PR-comment formats |
 | Monorepos | Partial | Per-package graphs share resolved references for dead-code checks |
-| Auto-fix | No | |
+| Auto-fix | Partial | Limited to simple dependencies and private declarations |
 | Architecture boundaries | Partial | Custom zones and two presets |
 | Editor, agent and CI integrations | Partial | No editor plugin |
 | Inspection commands | No | No `list`, `explain`, `trace` or `inspect` |
@@ -217,7 +217,7 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 | `dead-code`, `dupes`, `health` | `dead-code`, `deps`, `circular`, `boundaries`, `duplication`, `complexity` | Yes |
 | `--only`, `--skip` | One subcommand per check | Partial |
 | `audit`, `review` | `analyze --changed-since` | Partial |
-| `fix` with `--dry-run` | None | No |
+| `fix` with `--dry-run` | [`dallow fix --dry-run`](../README.md#preview-and-apply-fixes) | Partial |
 | `watch` | None | No |
 | `init`, `config`, `doctor` | None | No |
 | `list` (entry points, files, workspaces) | None | No |
@@ -248,8 +248,7 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 1. **Configuration depth.** An `init` command that writes a starter `dallow.yaml`.
 2. **Framework support.** Presets for common routing and injection annotations.
 3. **Duplication settings.** A configurable minimum number of occurrences.
-4. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
-   unused private top-level symbols, with `--dry-run` for review.
+4. **Auto-fix.** Extend coverage to more declaration and dependency forms.
 5. **Additional architecture presets** for other directory layouts.
 6. **Minimum score gate.** Allow projects to set a target score.
 7. **Editor and agent integrations.** An `analysis_server_plugin` would

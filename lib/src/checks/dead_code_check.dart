@@ -94,7 +94,7 @@ class DeadCodeCheck {
       } else {
         yield Finding(
           kind: CheckKind.unusedFile,
-          groupedSymbols: nodes.length,
+          groupedFindings: nodes.map(_topLevelFinding).toList(growable: false),
           severity: Severity.warning,
           message:
               'No declaration in this file is reachable from an entrypoint.',

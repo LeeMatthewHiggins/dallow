@@ -22,6 +22,7 @@ export 'src/config/dallow_config.dart';
 export 'src/config/localization_output.dart';
 export 'src/config/source_scope.dart';
 export 'src/finding.dart';
+export 'src/fix/fix.dart';
 export 'src/gate.dart';
 export 'src/gate/baseline.dart';
 export 'src/gate/diff_filter.dart';
