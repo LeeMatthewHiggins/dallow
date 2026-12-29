@@ -538,7 +538,7 @@ abstract class _CheckCommand extends _ConfiguredCommand {
       'Scanning ${discovery.packageRoots.length} packages '
       '(${discovery.strategy.name}).',
     );
-    return analyzeWorkspace(
+    final findings = await analyzeWorkspace(
       root,
       ignores: _ignores,
       checks: checks,
@@ -555,6 +555,7 @@ abstract class _CheckCommand extends _ConfiguredCommand {
       discovery: discovery,
       hotspots: hotspots,
     );
+    return findings;
   }
 
   int _writeBaseline(String path, List<Finding>? findings) {
@@ -950,13 +951,14 @@ class _ComplexityCommand extends _CheckCommand {
         '--write-baseline.',
       );
     }
-    return Hotspots.fromGit(
+    final hotspots = await Hotspots.fromGit(
       root,
       since: argResults!['since'] as String,
       minCommits:
           _threshold('min-commits', minimum: 1) ?? Hotspots.defaultMinCommits,
       limit: _threshold('top', minimum: 1) ?? Hotspots.defaultLimit,
     );
+    return hotspots;
   }
 
   @override
