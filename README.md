@@ -279,6 +279,9 @@ the full history, sets up stable Dart, resolves dependencies and runs
 the package setting. On pull requests it compares with the base
 commit. Other events check the full package.
 
+On self-hosted runners, use Actions Runner 2.327.1 or later for
+[the built-in checkout step](https://github.com/actions/checkout/blob/v7/README.md#whats-new).
+
 Use `with:` to set `command`, `path`, `format`, `fail-on`, `changed-since` or
 `recursive`. Set `changed-since: ''` to check the full package on a PR.
 For a prepared Flutter checkout, run `flutter pub get` first and set
