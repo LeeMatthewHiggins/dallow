@@ -1,0 +1,42 @@
+name: dependency_usage
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  runtime: any
+  command: any
+  hooks: any
+  web: any
+  on_web: any
+  only_tests: any
+  only_tools: any
+  never_used: any
+  plugin: any
+  plugin_web: any
+
+dev_dependencies:
+  test: any
+  unused_dev: any
+  # These tools can run without a source import.
+  auto_route_generator: any
+  bloc_lint: any
+  build_config: any
+  build_runner: any
+  build_version: any
+  build_web_compilers: any
+  coverage: any
+  dart_flutter_team_lints: any
+  dependency_validator: any
+  drift_dev: any
+  envied_generator: any
+  ffigen: any
+  flutter_lints: any
+  freezed: any
+  go_router_builder: any
+  hive_generator: any
+  icons_launcher: any
+  json_serializable: any
+  mockito: any
+  very_good_analysis: any

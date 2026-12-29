@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dallow/src/finding.dart';
@@ -21,13 +20,14 @@ import 'package:path/path.dart' as p;
 Future<Set<String>> changedFilesSince(
   String ref, {
   required String packageRoot,
+  bool includeDeleted = false,
 }) async {
   final toplevel = await _git(
     ['rev-parse', '--show-toplevel'],
     packageRoot,
     onError: (_) => GateException(
       'Not a git repository (or no work tree): $packageRoot\n'
-      '--changed-since needs git to compute the changed-file set.',
+      'Computing changed files requires Git.',
     ),
   );
 
@@ -41,7 +41,14 @@ Future<Set<String>> changedFilesSince(
   );
 
   final out = await _git(
-    ['diff', '--name-only', '--diff-filter=d', '$ref...HEAD'],
+    [
+      'diff',
+      '--name-only',
+      '-z',
+      if (includeDeleted) '--no-renames' else '--diff-filter=d',
+      '$ref...HEAD',
+      '--',
+    ],
     packageRoot,
     onError: (stderr) => GateException(
       'git diff against $ref failed: ${stderr.trim()}',
@@ -51,8 +58,7 @@ Future<Set<String>> changedFilesSince(
   final repoTop = _canonical(toplevel.trim());
   final canonicalRoot = _canonical(packageRoot);
   final changed = <String>{};
-  for (final line in const LineSplitter().convert(out)) {
-    final relPath = line.trim();
+  for (final relPath in out.split('\x00')) {
     if (relPath.isEmpty) continue;
     // git paths are repo-relative with forward slashes; rebase onto the
     // package root and drop anything that escapes it.
@@ -80,7 +86,8 @@ bool _keep(Finding finding, Set<String> changedFiles) {
   final file = finding.file;
   if (file == null) return true;
   if (file == 'pubspec.yaml') return true;
-  return changedFiles.contains(p.normalize(file));
+  final path = p.join(finding.package ?? '.', file);
+  return changedFiles.contains(p.normalize(path));
 }
 
 /// Resolves symbolic links in [directory] so paths reported by git (which are

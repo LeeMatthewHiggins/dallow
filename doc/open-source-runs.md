@@ -30,9 +30,6 @@ Each project links to its results. The finding count includes one [health score]
 
 ## Reading the results
 
-- **dallow analyses one package at a time.** A `lib/src` symbol used only by a
-  sibling package is reported. Suppress it with a `dallow-ignore` comment or
-  export it.
 - **Cycle counts reflect architecture, not defects.** Barrel files and
   mutually dependent layers produce large cycles in healthy codebases.
   `--max-cycle-size` hides the known ones so that new, small cycles stand

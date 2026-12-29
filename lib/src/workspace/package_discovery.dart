@@ -1,7 +1,8 @@
 import 'dart:io';
 
+import 'package:checked_yaml/checked_yaml.dart';
+import 'package:dallow/src/util/pubspec.dart';
 import 'package:path/path.dart' as p;
-import 'package:pubspec_parse/pubspec_parse.dart';
 import 'package:yaml/yaml.dart';
 
 /// How a workspace's member packages were discovered from a root.
@@ -53,7 +54,20 @@ const _skippedDirs = {
 /// mirrored pubspecs are never treated as members.
 WorkspaceDiscovery discoverWorkspace(String root) {
   final normalisedRoot = p.normalize(p.absolute(root));
+  return _declaredWorkspace(normalisedRoot) ??
+      WorkspaceDiscovery(
+        DiscoveryStrategy.nested,
+        _findNestedPackages(normalisedRoot),
+      );
+}
 
+/// Whether [root] explicitly includes [packageRoot] as a pub or melos
+/// workspace member. Ancestor config lookup must not infer membership from
+/// an arbitrary nested directory.
+bool isWorkspaceMember(String root, String packageRoot) =>
+    _declaredWorkspace(root)?.packageRoots.contains(packageRoot) ?? false;
+
+WorkspaceDiscovery? _declaredWorkspace(String normalisedRoot) {
   final melos = File(p.join(normalisedRoot, 'melos.yaml'));
   if (melos.existsSync()) {
     final config = _melosGlobs(melos.readAsStringSync());
@@ -67,7 +81,7 @@ WorkspaceDiscovery discoverWorkspace(String root) {
 
   final rootPubspec = File(p.join(normalisedRoot, 'pubspec.yaml'));
   if (rootPubspec.existsSync()) {
-    final members = _workspaceMembers(rootPubspec.readAsStringSync());
+    final members = _workspaceMembers(rootPubspec);
     if (members.isNotEmpty) {
       final roots = <String>[];
       for (final relative in members) {
@@ -81,10 +95,7 @@ WorkspaceDiscovery discoverWorkspace(String root) {
     }
   }
 
-  return WorkspaceDiscovery(
-    DiscoveryStrategy.nested,
-    _findNestedPackages(normalisedRoot),
-  );
+  return null;
 }
 
 class _MelosConfig {
@@ -102,9 +113,14 @@ _MelosConfig _melosGlobs(String yamlSource) {
 /// The `workspace:` member paths of a pub-workspace root pubspec, or empty when
 /// the field is absent. `pubspec_parse` exposes this as a list of relative
 /// paths (not globs).
-List<String> _workspaceMembers(String yamlSource) {
-  final pubspec = Pubspec.parse(yamlSource);
-  return pubspec.workspace ?? const [];
+List<String> _workspaceMembers(File file) {
+  try {
+    return readPubspec(file).workspace ?? const [];
+  } on ParsedYamlException {
+    // Fall back to nested discovery so the dependency check can report
+    // the root manifest error and still inspect the other packages.
+    return const [];
+  }
 }
 
 List<String> _stringList(Object? node) {

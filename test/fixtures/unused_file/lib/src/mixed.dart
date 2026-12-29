@@ -1,0 +1,2 @@
+void used() {}
+void unused() {}

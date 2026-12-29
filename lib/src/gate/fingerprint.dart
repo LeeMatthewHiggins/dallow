@@ -3,14 +3,14 @@ import 'package:dallow/src/finding.dart';
 /// A stable identity for a [Finding] across runs, used to match a finding
 /// against a baseline.
 ///
-/// It is derived from the finding's [CheckKind], file, symbol and a
+/// It is derived from the finding's package, [CheckKind], file, symbol and a
 /// whitespace-normalised message — deliberately **not** the line number, so
 /// the fingerprint survives a finding shifting up or down its file when
 /// unrelated code is added or removed above it.
 ///
 /// The value is a 64-bit FNV-1a hash rendered as 16 hex digits; it is opaque
 /// and only meaningful for equality.
-String fingerprintOf(Finding finding) {
+String fingerprintOf(Finding finding, {bool includePackage = true}) {
   // Additional context in a health report should not invalidate a baseline
   // written before component counts were shown.
   final summary = finding.health?.inputs?.summary;
@@ -19,6 +19,7 @@ String fingerprintOf(Finding finding) {
       ? message.substring(0, message.length - summary.length)
       : message;
   final parts = [
+    if (includePackage && finding.package != null) finding.package!,
     finding.kind.id,
     finding.file ?? '',
     finding.symbol ?? '',

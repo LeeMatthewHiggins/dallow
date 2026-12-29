@@ -19,6 +19,23 @@ void main() {
       expect(config.duplicationIncludesTests, isFalse);
     });
 
+    test('existing lists can have all their entries commented out', () {
+      final config = DallowConfig.parse('''
+exclude:
+  # - lib/legacy/**
+generated:
+  patterns:
+dependencies:
+  ignore:
+duplication:
+  exclude:
+''');
+      expect(config.exclude, isEmpty);
+      expect(config.generatedPatterns, isEmpty);
+      expect(config.ignoredDependencies, isEmpty);
+      expect(config.duplicationExclude, isEmpty);
+    });
+
     test('reads every documented key', () {
       final config = DallowConfig.parse('''
 exclude:
@@ -38,11 +55,14 @@ circular:
   max-cycle-size: 12
 duplication:
   min-block-size: 80
+  min-lines: 5
+  threshold: 3.5
   include-tests: true
   exclude:
     - tool/**
 complexity:
   max-complexity: 15
+  max-cognitive: 17
 ''');
 
       expect(config.exclude, ['lib/l10n/**']);
@@ -57,9 +77,12 @@ complexity:
       expect(config.ignoredDependencies, {'build_runner'});
       expect(config.maxCycleSize, 12);
       expect(config.minBlockSize, 80);
+      expect(config.minLines, 5);
+      expect(config.duplicationThreshold, 3.5);
       expect(config.duplicationExclude, ['tool/**']);
       expect(config.duplicationIncludesTests, isTrue);
       expect(config.maxComplexity, 15);
+      expect(config.maxCognitive, 17);
     });
 
     void rejects(String yaml, String fragment) {
@@ -97,10 +120,16 @@ complexity:
 
     test('rejects a threshold below its minimum', () {
       rejects('complexity:\n  max-complexity: 0', 'must be at least 1');
+      rejects('complexity:\n  max-cognitive: 0', 'must be at least 1');
+      rejects('duplication:\n  min-lines: 0', 'must be at least 1');
+      for (final value in ['-1', '101', '.nan', '3%']) {
+        rejects('duplication:\n  threshold: $value', 'percentage');
+      }
     });
 
     test('rejects a value of the wrong type', () {
       rejects('exclude: lib/**', 'must be a list of strings');
+      rejects('exclude: ["  "]', 'non-empty values');
       rejects('generated:\n  report: maybe', 'must be true or false');
     });
 
@@ -108,9 +137,63 @@ complexity:
       rejects('exclude:\n  - "lib/{a"', 'invalid glob');
     });
 
+    test('rejects invalid entrypoint and override settings', () {
+      rejects('entry: lib/**', 'list of strings');
+      rejects('entry: null', 'list of strings');
+      rejects('entry: ["lib/{a"]', 'invalid glob');
+      rejects('overrides: {}', 'must be a list');
+      rejects('overrides: [true]', 'overrides[0]');
+      rejects('overrides: [{file: [lib/**]}]', "key 'file'");
+      rejects('overrides: [{files: []}]', 'non-empty');
+      rejects('overrides: [{files: ["{"]}]', 'invalid glob');
+      rejects('overrides: [{rules: {typo: off}}]', "key 'typo'");
+      rejects('overrides: [{rules: {dead-code: null}}]', 'rule level');
+    });
+
     test('rejects malformed YAML', () {
       rejects('exclude: [', 'is not valid YAML');
     });
+  });
+
+  test(
+    'a declared entry keeps its symbols and transitive references',
+    () async {
+      final fixture = p.absolute('test', 'fixtures', 'entry');
+      final before = await analyze(fixture, checks: {Check.deadCode});
+      expect(before.any((f) => f.file == 'lib/src/hooks.dart'), isTrue);
+
+      final after = await analyze(
+        fixture,
+        checks: {Check.deadCode},
+        config: DallowConfig.parse('entry: [lib/src/hooks.dart]'),
+      );
+      expect(after.single.symbol, 'unrelated');
+    },
+  );
+
+  test('the last matching override for each kind wins', () async {
+    final findings = await analyze(
+      configured,
+      maxComplexity: 2,
+      config: DallowConfig.parse('''
+rules: {dead-code: off, high-complexity: error}
+overrides:
+  - files: [lib/src/**]
+    rules: {dead-code: warning, high-complexity: off}
+  - files: [other.dart, logic.dart]
+    rules: {dead-code: info}
+  - files: [lib/src/legacy/**]
+    rules: {unused-file: off}
+'''),
+    );
+    final dead = findings.where((f) => f.kind == CheckKind.deadCode);
+    expect(dead.single.symbol, '_unused');
+    expect(dead.single.severity, Severity.info);
+    expect(findings.map((f) => f.kind), isNot(contains(CheckKind.unusedFile)));
+    expect(
+      findings.map((f) => f.kind),
+      isNot(contains(CheckKind.highComplexity)),
+    );
   });
 
   group('DallowConfig.forPackage', () {
@@ -161,7 +244,10 @@ complexity:
     });
 
     test('drops findings located in an excluded path', () {
-      expect(findings.map((f) => f.symbol), isNot(contains('_legacyDead')));
+      expect(
+        findings.map((f) => f.file),
+        isNot(contains('lib/src/legacy/old.dart')),
+      );
     });
 
     test('never reports an ignored dependency', () {
@@ -178,7 +264,10 @@ complexity:
         config: DallowConfig.defaults,
       );
 
-      expect(plain.map((f) => f.symbol), contains('_legacyDead'));
+      expect(
+        plain.singleWhere((f) => f.kind == CheckKind.unusedFile).file,
+        'lib/src/legacy/old.dart',
+      );
       expect(plain.map((f) => f.symbol), contains('meta'));
       expect(
         plain.singleWhere((f) => f.symbol == '_unused').severity,

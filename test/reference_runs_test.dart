@@ -174,15 +174,18 @@ projects:
       );
     });
 
-    test('groups the three dependency kinds together', () {
+    test('groups all dependency kinds together', () {
       final run = runOf([
+        finding(CheckKind.unparseablePubspec, 'invalid'),
         finding(CheckKind.unusedDependency, 'unused'),
+        finding(CheckKind.unusedDevDependency, 'unused dev'),
+        finding(CheckKind.testOnlyDependency, 'test only'),
         finding(CheckKind.missingDependency, 'missing'),
         finding(CheckKind.misplacedDependency, 'misplaced'),
         finding(CheckKind.deadCode, 'dead'),
       ]);
 
-      expect(run.dependencyFindings, hasLength(3));
+      expect(run.dependencyFindings, hasLength(6));
     });
   });
 
@@ -228,6 +231,17 @@ projects:
   });
 
   group('RunReport.projectPage', () {
+    test('lists unused files and counts them as dead code', () {
+      final run = runOf([
+        finding(CheckKind.unusedFile, 'unused', file: 'lib/src/a.dart'),
+      ]);
+      expect(report.projectPage(run), contains('## Unused files (1)'));
+      expect(
+        report.summaryPage([run]),
+        contains('| Sample | 1 | 0 | 0 | 0 | 0 |'),
+      );
+    });
+
     test('lists dead code with its package-qualified location', () {
       final page = report.projectPage(
         runOf([

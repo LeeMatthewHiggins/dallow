@@ -34,7 +34,7 @@ one package.
 | `lib/src/graph/code_graph.dart` | The resolved symbol graph the checks read |
 | `lib/src/config/` | `dallow.yaml`, generated-code detection |
 | `lib/src/gate/` | Baseline, `--changed-since`, `dallow-ignore` |
-| `lib/src/report/` | Console, JSON, Markdown and SARIF reports and SVG badges |
+| `lib/src/report/` | Text, JSON, Markdown, SARIF, GitHub and GitLab reports, SVG badges |
 | `test/fixtures/` | One small package per behaviour under test |
 | `tool/reference_runs.dart` | Regenerates `doc/open-source-runs.md` and `doc/runs/` |
 
