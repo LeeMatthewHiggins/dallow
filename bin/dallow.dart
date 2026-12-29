@@ -153,6 +153,19 @@ abstract class _CheckCommand extends Command<int> {
             'Continue with warnings for unresolved source. Dead code and '
             'cycle results may be unreliable.',
       )
+      ..addMultiOption(
+        'workspace',
+        valueHelp: 'name-or-glob',
+        splitCommas: false,
+        help:
+            'Select workspace packages by name or path. Repeat to combine '
+            'patterns or prefix with ! to exclude. Implies --recursive.',
+      )
+      ..addOption(
+        'changed-workspaces',
+        valueHelp: 'ref',
+        help: 'Check members changed in <ref>...HEAD. Implies --recursive.',
+      )
       ..addFlag(
         'recursive',
         abbr: 'r',
@@ -164,6 +177,11 @@ abstract class _CheckCommand extends Command<int> {
   }
 
   Set<Check> get checks;
+
+  bool get _recursive =>
+      (argResults!['recursive'] as bool) ||
+      argResults!.wasParsed('workspace') ||
+      argResults!.wasParsed('changed-workspaces');
 
   @override
   String get invocation => 'dallow $name [path] [options]';
@@ -228,7 +246,7 @@ abstract class _CheckCommand extends Command<int> {
     final rootConfig = explicitConfig ?? DallowConfig.forPackage(root);
     final overrides = _overrides();
 
-    final findings = (argResults!['recursive'] as bool)
+    final result = _recursive
         ? await _analyzeWorkspace(root, explicitConfig, overrides)
         : await analyze(
             root,
@@ -247,8 +265,12 @@ abstract class _CheckCommand extends Command<int> {
     // --write-baseline short-circuits the gate: capture all current findings
     // and exit 0, regardless of --changed-since / --baseline.
     final writeBaseline = argResults!['write-baseline'] as String?;
-    if (writeBaseline != null) return _writeBaseline(writeBaseline, findings);
+    if (writeBaseline != null) {
+      if (result == null) return _ExitCode.success;
+      return _writeBaseline(writeBaseline, result);
+    }
 
+    final findings = result ?? const <Finding>[];
     final gated = await _applyGate(findings, root);
     // Validate gate inputs before writing, but keep the whole-package score
     // even when a baseline hides the project-health finding.
@@ -336,12 +358,14 @@ abstract class _CheckCommand extends Command<int> {
     return value;
   }
 
-  Future<List<Finding>> _analyzeWorkspace(
+  /// Return null when no member changed so an empty run cannot replace a
+  /// baseline. Scanning a clean package still produces an empty list.
+  Future<List<Finding>?> _analyzeWorkspace(
     String root,
     DallowConfig? explicitConfig,
     _Overrides overrides,
-  ) {
-    final discovery = discoverWorkspace(root);
+  ) async {
+    var discovery = discoverWorkspace(root);
     if (discovery.packageRoots.isEmpty) {
       throw _UsageError(
         'No packages found under $root. Looked for melos.yaml packages, a '
@@ -349,7 +373,24 @@ abstract class _CheckCommand extends Command<int> {
         'nested pubspec.yaml.',
       );
     }
+    final ref = argResults!['changed-workspaces'] as String?;
+    discovery = selectWorkspace(
+      root,
+      discovery,
+      patterns: argResults!['workspace'] as List<String>,
+      changedFiles: ref == null
+          ? null
+          : await changedFilesSince(
+              ref,
+              packageRoot: root,
+              includeDeleted: true,
+            ),
+    );
     // Informational, on stderr so stdout stays clean for json/markdown.
+    if (discovery.packageRoots.isEmpty) {
+      stderr.writeln('No changed packages since $ref.');
+      return null;
+    }
     stderr.writeln(
       'Scanning ${discovery.packageRoots.length} packages '
       '(${discovery.strategy.name}).',
@@ -444,7 +485,7 @@ class _AnalyzeCommand extends _CheckCommand {
   File? get badge {
     final path = argResults!['badge'] as String?;
     if (path == null) return null;
-    if (argResults!['recursive'] as bool) {
+    if (_recursive) {
       throw _UsageError(
         '--badge needs one package. Pass its path without --recursive.',
       );

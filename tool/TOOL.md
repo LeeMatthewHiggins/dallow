@@ -44,6 +44,8 @@ dallow and analyzer versions in the binary.
 | `--badge` | Write a score badge to `<file.svg>` (`analyze` only) | off |
 | `--fail-on` | `error`, `warning`, `info` or `never` | `error` |
 | `-r, --recursive` | Scan member packages in a melos workspace, pub workspace or nested package tree | off |
+| `--workspace` | Select members by name or path glob, repeat for more patterns and prefix exclusions with `!` | All |
+| `--changed-workspaces` | Select packages changed in `<ref>...HEAD` | All |
 | `--changed-since` | Keep findings in files changed since a Git ref plus package-wide and `pubspec.yaml` findings | off |
 | `--baseline` | Suppress findings recorded in the given baseline | off |
 | `--write-baseline` | Save current findings to the given file and exit `0` | off |
@@ -55,6 +57,11 @@ dallow and analyzer versions in the binary.
 | `--max-complexity` | Report functions above this cyclomatic complexity | `10` |
 | `--allow-unresolved` | Continue with warnings for unresolved source | off |
 | `--report-unused-ignores` | Report `dallow-ignore` comments that suppressed nothing | off |
+
+Both workspace selectors imply `--recursive` and compose with `--changed-since`
+and `--baseline`. Unmatched `--workspace` patterns exit `64` and list
+available packages. If no selected member changed, `--changed-workspaces`
+exits `0`. A baseline written after a scan covers only the selected members.
 
 A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Flags take precedence.

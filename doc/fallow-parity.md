@@ -22,7 +22,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
 | Output formats | Partial | No compact, Code Climate or PR-comment formats |
-| Monorepos | Partial | No workspace filter, per-package graphs only |
+| Monorepos | Partial | One graph per package |
 | Auto-fix | No | |
 | Architecture boundaries | No | |
 | Editor, agent and CI integrations | Partial | Agent skill and SARIF reports available, no editor plugin or dedicated CI action |
@@ -176,8 +176,8 @@ and Flutter projects with the default settings.
 | --- | --- | --- |
 | Workspace discovery (npm, pnpm, Yarn, Bun, Deno) | melos, pub workspaces, nested pubspecs via `-r` | Yes |
 | One module graph across all packages | One graph per package | Partial |
-| `--workspace <name or glob>` | None | No |
-| `--changed-workspaces <ref>` | None | No |
+| `--workspace <name or glob>` | `--workspace` with repeatable include and exclude patterns | Yes |
+| `--changed-workspaces <ref>` | `--changed-workspaces <ref>` | Yes |
 | `--group-by package` | Findings carry a `package` field | Yes |
 | Per-package config and baselines | Per-package `dallow.yaml` with a workspace-root fallback and one shared baseline per run | Partial |
 | `fallow workspaces` diagnostics | The strategy and package count go to stderr | Partial |
@@ -260,9 +260,8 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
    fallow's most actionable health output.
 8. **CI formats.** Add `github-annotations` and `codeclimate`, plus a published
    GitHub Action wrapping the SARIF flow.
-9. **Workspace filters** (`--workspace`, `--changed-workspaces`) and a
-   cross-package graph, so a symbol used only by a sibling package's tests is
-   handled correctly.
+9. **Cross-package analysis.** Track symbols used only by sibling packages,
+   including references from their tests.
 10. **Editor and agent integrations.** An `analysis_server_plugin` would
     surface findings in Dart IDEs. An MCP server could complement the
     existing coding agent skill.
