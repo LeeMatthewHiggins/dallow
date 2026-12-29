@@ -152,7 +152,7 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 
 | Flag | Purpose |
 | --- | --- |
-| `--format` | `console`, `json`, `markdown` or `sarif` |
+| `--format` | `console`, `json`, `markdown`, `sarif`, `github-annotations` or `codeclimate` |
 | `--badge` | Write a score badge to `<file.svg>` (`analyze` only) |
 | `--fail-on` | Exit `1` at or above `error` (default), `warning` or `info`. Use `never` to collect findings only |
 | `--recursive` | Analyse every package in a monorepo (`-r`) |

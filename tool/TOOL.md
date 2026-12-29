@@ -1,6 +1,6 @@
 ---
 name: dallow
-description: Check Dart and Flutter packages for dead code, dependency issues, import cycles, duplication and complexity. Print text, JSON, Markdown or SARIF reports and generate SVG score badges.
+description: Check Dart and Flutter packages for dead code, dependency issues, import cycles, duplication and complexity. Print reports for people, scripts, GitHub Actions or GitLab and generate SVG score badges.
 platforms:
   linux-amd64:  bin/dallow-linux-amd64
   linux-arm64:  bin/dallow-linux-arm64
@@ -40,7 +40,7 @@ dallow and analyzer versions in the binary.
 
 | Flag | Purpose | Default |
 | --- | --- | --- |
-| `-f, --format` | `console`, `json`, `markdown` or `sarif` | `console` |
+| `-f, --format` | `console`, `json`, `markdown`, `sarif`, `github-annotations` or `codeclimate` | `console` |
 | `--badge` | Write a score badge to `<file.svg>` (`analyze` only) | off |
 | `--fail-on` | `error`, `warning`, `info` or `never` | `error` |
 | `-r, --recursive` | Scan member packages in a melos workspace, pub workspace or nested package tree | off |

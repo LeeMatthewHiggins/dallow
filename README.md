@@ -91,7 +91,7 @@ over `dallow.yaml`.
 
 | Flag | Effect | Default |
 | --- | --- | --- |
-| `-f, --format` | Choose `console`, `json`, `markdown` or `sarif` | `console` |
+| `-f, --format` | Choose `console`, `json`, `markdown`, `sarif`, `github-annotations` or `codeclimate` | `console` |
 | `--badge <file.svg>` | Save a [score badge](#score-badge) with `analyze` | Off |
 | `-r, --recursive` | Check each [workspace package](#monorepos) | Off |
 | `--workspace <name-or-glob>` | Select packages by name or relative path. Repeat to add patterns, prefix with `!` to exclude | All |
@@ -135,6 +135,38 @@ Upload `dallow.sarif` to a code scanning service such as GitHub using
 [upload-sarif](https://github.com/github/codeql-action/tree/main/upload-sarif).
 The SARIF 2.1.0 report uses finding kinds as rule IDs and maps `info` to
 `note`. Only findings with a file and line get source locations.
+
+### GitHub Actions annotations
+
+Add these steps after checkout and Dart setup. GitHub reads the
+[workflow commands](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands)
+directly from stdout. File findings carry their location, and package-wide
+findings appear as notices, warnings or errors in the run.
+
+```yaml
+- run: dart pub get
+- run: dart pub global activate dallow
+- run: dart pub global run dallow:dallow analyze . --format github-annotations --fail-on warning
+```
+
+### GitLab Code Quality
+
+Publish a [Code Quality report](https://docs.gitlab.com/ci/testing/code_quality/)
+using GitLab's Code Climate JSON format. Each issue has a stable fingerprint.
+Findings without a file use the package's `pubspec.yaml`. Missing lines
+default to line 1. Run from the repository root and add `-r` for a workspace.
+
+```yaml
+quality:
+  image: dart:stable
+  script:
+    - dart pub get
+    - dart pub global activate dallow
+    - dart pub global run dallow:dallow analyze . --format codeclimate --fail-on never > quality.json
+  artifacts:
+    reports:
+      codequality: quality.json
+```
 
 ### Exit codes
 

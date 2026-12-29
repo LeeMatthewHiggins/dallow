@@ -78,7 +78,7 @@ abstract class _CheckCommand extends Command<int> {
       ..addOption(
         'format',
         abbr: 'f',
-        allowed: ['console', 'json', 'markdown', 'sarif'],
+        allowed: ReportFormat.values.map((format) => format.flag),
         defaultsTo: 'console',
         help: 'Choose a report format. Use SARIF 2.1.0 for code scanning.',
       )
@@ -278,7 +278,9 @@ abstract class _CheckCommand extends Command<int> {
         !findings.any((f) => f.kind == CheckKind.unparseablePubspec)) {
       _writeBadge(badgeFile, findings);
     }
-    final format = ReportFormat.values.byName(argResults!['format'] as String);
+    final format = ReportFormat.values.firstWhere(
+      (f) => f.flag == argResults!['format'],
+    );
     stdout.writeln(Reporter(format).render(gated));
     return exitCodeFor(gated, failOn: _failOn(rootConfig));
   }

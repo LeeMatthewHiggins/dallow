@@ -1,10 +1,22 @@
 import 'dart:convert';
 
 import 'package:dallow/src/finding.dart';
+import 'package:dallow/src/report/code_climate_reporter.dart';
+import 'package:dallow/src/report/github_annotations_reporter.dart';
 import 'package:dallow/src/report/sarif_reporter.dart';
 
 /// The rendering format for a run's [Finding] list.
-enum ReportFormat { console, json, markdown, sarif }
+enum ReportFormat {
+  console,
+  json,
+  markdown,
+  sarif,
+  githubAnnotations,
+  codeclimate;
+
+  /// Value accepted by the CLI's `--format` option.
+  String get flag => this == githubAnnotations ? 'github-annotations' : name;
+}
 
 /// Renders findings in the requested [ReportFormat].
 abstract class Reporter {
@@ -17,19 +29,24 @@ abstract class Reporter {
       case ReportFormat.markdown:
         return const _MarkdownReporter();
       case ReportFormat.sarif:
-        return const _SarifReporter();
+        return _ExternalReporter(const SarifReporter().render);
+      case ReportFormat.githubAnnotations:
+        return _ExternalReporter(const GitHubAnnotationsReporter().render);
+      case ReportFormat.codeclimate:
+        return _ExternalReporter(const CodeClimateReporter().render);
     }
   }
 
   String render(List<Finding> findings);
 }
 
-class _SarifReporter implements Reporter {
-  const _SarifReporter();
+class _ExternalReporter implements Reporter {
+  const _ExternalReporter(this._render);
+
+  final String Function(List<Finding>) _render;
 
   @override
-  String render(List<Finding> findings) =>
-      const SarifReporter().render(findings);
+  String render(List<Finding> findings) => _render(findings);
 }
 
 class _ConsoleReporter implements Reporter {
