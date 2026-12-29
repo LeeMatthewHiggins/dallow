@@ -1,0 +1,3 @@
+name: unused_file_excluded_part
+environment:
+  sdk: ^3.11.0
