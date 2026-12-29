@@ -24,7 +24,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Output formats | Partial | No compact or PR-comment formats |
 | Monorepos | Partial | Per-package graphs share resolved references for dead-code checks |
 | Auto-fix | No | |
-| Architecture boundaries | No | |
+| Architecture boundaries | Partial | Custom zones and two presets |
 | Editor, agent and CI integrations | Partial | No editor plugin |
 | Inspection commands | No | No `list`, `explain`, `trace` or `inspect` |
 
@@ -89,7 +89,7 @@ that pin different constraints for the same dependency.
 | `re-export-cycle` | Import and export cycles share one finding kind | Partial |
 | `package-cycle` | None | No |
 | `circularDependencies.allow` | `--max-cycle-size` | Partial |
-| `boundary-violation`, zones, rules, four presets | None | No |
+| `boundary-violation`, zones, rules, four presets | [Custom zones and rules](../README.md#architecture-boundaries), `layered` and `feature-first` presets | Partial |
 | `fallow guard`, rule packs, `policy-violation` | None | No |
 
 ### Duplication
@@ -213,7 +213,7 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 | fallow | dallow | Status |
 | --- | --- | --- |
 | bare `fallow` runs everything | `dallow analyze` | Yes |
-| `dead-code`, `dupes`, `health` | `dead-code`, `deps`, `circular`, `duplication`, `complexity` | Yes |
+| `dead-code`, `dupes`, `health` | `dead-code`, `deps`, `circular`, `boundaries`, `duplication`, `complexity` | Yes |
 | `--only`, `--skip` | One subcommand per check | Partial |
 | `audit`, `review` | `analyze --changed-since` | Partial |
 | `fix` with `--dry-run` | None | No |
@@ -247,10 +247,10 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 1. **Configuration depth.** An `init` command that writes a starter `dallow.yaml`.
 2. **Framework support.** Presets for common routing and injection annotations.
 3. **Duplication gates.** `--min-lines` and a `--threshold` percentage gate.
-5. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
+4. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
    unused private top-level symbols, with `--dry-run` for review.
-6. **Architecture boundaries** with layered and feature-first presets.
-7. **Cognitive complexity and hotspots.** Churn multiplied by complexity is
+5. **Additional architecture presets** for other directory layouts.
+6. **Cognitive complexity and hotspots.** Churn multiplied by complexity is
    fallow's most actionable health output.
 7. **Editor and agent integrations.** An `analysis_server_plugin` would
     surface findings in Dart IDEs. An MCP server could complement the

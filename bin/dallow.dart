@@ -15,6 +15,7 @@ Future<void> main(List<String> args) async {
         ..addCommand(_DeadCodeCommand())
         ..addCommand(_DepsCommand())
         ..addCommand(_CircularCommand())
+        ..addCommand(_BoundariesCommand())
         ..addCommand(_DuplicationCommand())
         ..addCommand(_ComplexityCommand());
   runner.argParser.addFlag(
@@ -245,6 +246,7 @@ abstract class _CheckCommand extends Command<int> {
     final explicitConfig = _explicitConfig();
     final rootConfig = explicitConfig ?? DallowConfig.forPackage(root);
     final overrides = _overrides();
+    _validateBoundaries(rootConfig);
 
     final result = _recursive
         ? await _analyzeWorkspace(root, explicitConfig, overrides)
@@ -283,6 +285,14 @@ abstract class _CheckCommand extends Command<int> {
     );
     stdout.writeln(Reporter(format).render(gated));
     return exitCodeFor(gated, failOn: _failOn(rootConfig));
+  }
+
+  void _validateBoundaries(DallowConfig rootConfig) {
+    if (this is _BoundariesCommand &&
+        !_recursive &&
+        rootConfig.boundaries == null) {
+      throw _UsageError('Configure boundaries in dallow.yaml first.');
+    }
   }
 
   void _writeBadge(File file, List<Finding> findings) {
@@ -543,6 +553,17 @@ class _CircularCommand extends _CheckCommand {
 
   @override
   Set<Check> get checks => {Check.circularImports};
+}
+
+class _BoundariesCommand extends _CheckCommand {
+  @override
+  String get name => 'boundaries';
+
+  @override
+  String get description => 'Check import and export rules from dallow.yaml.';
+
+  @override
+  Set<Check> get checks => {Check.boundaries};
 }
 
 class _DuplicationCommand extends _CheckCommand {

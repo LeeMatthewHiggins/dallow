@@ -116,6 +116,8 @@ const _ruleDescriptions = <CheckKind, String>{
   CheckKind.misplacedDependency:
       'A dependency declared in the wrong pubspec.yaml section.',
   CheckKind.circularImport: 'An import/export cycle between files.',
+  CheckKind.boundaryViolation:
+      'A dependency crosses a forbidden boundary or a file has no zone.',
   CheckKind.duplicateCode: 'A duplicated block of Dart tokens.',
   CheckKind.highComplexity:
       'A function whose cyclomatic complexity exceeds the threshold.',
