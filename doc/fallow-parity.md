@@ -16,7 +16,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Generated code and entrypoints | Partial | Configurable annotations, no framework plugins |
 | Dependency hygiene | Partial | No check for unlisted binaries |
 | Circular imports | Partial | No package-level cycles in a workspace |
-| Duplication | Partial | One normalisation mode, no percentage gate |
+| Duplication | Partial | One normalisation mode, fixed minimum of two copies |
 | Configuration file | Partial | No `extends` or `init` |
 | Complexity and health | Partial | No cognitive complexity or minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
@@ -99,8 +99,8 @@ that pin different constraints for the same dependency.
 | `code-duplication` | `duplicate-code` | Yes |
 | Modes `strict`, `mild`, `weak`, `semantic` | One mode, equal to `semantic` (identifiers and literals normalised) | Partial |
 | `--min-tokens` (default 50) | `--min-block-size` (default 50) | Yes |
-| `--min-lines` (5), `--min-occurrences` (2) | None | No |
-| `--threshold <pct>` duplication-percentage gate | None | No |
+| `--min-lines` (5), `--min-occurrences` (2) | `--min-lines` (1), minimum of two copies | Partial |
+| `--threshold <pct>` duplication-percentage gate | [`--threshold <percent>`](../README.md#limit-duplication) | Yes |
 | `--near` near-miss clones | None | No |
 | `--skip-local` cross-directory only | None | No |
 | Imports ignored by default | Directives are skipped | Yes |
@@ -247,7 +247,7 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 
 1. **Configuration depth.** An `init` command that writes a starter `dallow.yaml`.
 2. **Framework support.** Presets for common routing and injection annotations.
-3. **Duplication gates.** `--min-lines` and a `--threshold` percentage gate.
+3. **Duplication settings.** A configurable minimum number of occurrences.
 4. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
    unused private top-level symbols, with `--dry-run` for review.
 5. **Additional architecture presets** for other directory layouts.

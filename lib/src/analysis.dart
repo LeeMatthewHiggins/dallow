@@ -93,8 +93,9 @@ enum IgnoreMode {
 ///
 /// Settings come from [config], or from the package's `dallow.yaml` when
 /// [config] is omitted. An explicit [maxCycleSize], [minBlockSize],
-/// [maxComplexity], [reportGenerated] or [duplicationIncludesTests] argument
-/// overrides the configured value. Throws [ConfigException] when the
+/// [minLines], [maxComplexity], [reportGenerated] or [duplicationIncludesTests]
+/// argument overrides the configured value. Pass [duplicationStats] to
+/// collect token coverage. Throws [ConfigException] when the
 /// configuration file is invalid.
 // dallow-ignore: duplicate-code mirrored by analyzeWorkspace
 Future<List<Finding>> analyze(
@@ -103,6 +104,8 @@ Future<List<Finding>> analyze(
   IgnoreMode ignores = IgnoreMode.apply,
   int? maxCycleSize,
   int? minBlockSize,
+  int? minLines,
+  DuplicationStats? duplicationStats,
   int? maxComplexity,
   bool allowUnresolved = false,
   bool? reportGenerated,
@@ -114,6 +117,7 @@ Future<List<Finding>> analyze(
   final settings = (config ?? DallowConfig.forPackage(root)).overriddenBy(
     maxCycleSize: maxCycleSize,
     minBlockSize: minBlockSize,
+    minLines: minLines,
     maxComplexity: maxComplexity,
     reportGenerated: reportGenerated,
     duplicationIncludesTests: duplicationIncludesTests,
@@ -126,7 +130,7 @@ Future<List<Finding>> analyze(
     allowUnresolved: allowUnresolved,
   );
 
-  return run.execute(ignores);
+  return run.execute(ignores, duplicationStats);
 }
 
 /// One package's analysis: the requested checks, run under resolved settings.
@@ -181,7 +185,10 @@ class _AnalysisRun {
     ];
   }
 
-  Future<List<Finding>> execute(IgnoreMode ignores) async {
+  Future<List<Finding>> execute(
+    IgnoreMode ignores,
+    DuplicationStats? stats,
+  ) async {
     // Check the manifest before resolving the graph. A broken package cannot
     // be scored reliably, but should not prevent analysis of its siblings.
     final dependencies = dependencyFindings();
@@ -191,7 +198,7 @@ class _AnalysisRun {
     final findings = [
       ...await graphFindings(),
       ...dependencies,
-      ...duplicationFindings(),
+      ...duplicationFindings(stats),
     ];
     return finish(_applyRules(findings, scope).toList(), ignores);
   }
@@ -245,11 +252,13 @@ class _AnalysisRun {
       ? const DependencyCheck().run(root, ignored: settings.ignoredDependencies)
       : const [];
 
-  List<Finding> duplicationFindings() => [
+  List<Finding> duplicationFindings(DuplicationStats? stats) => [
     if (checks.contains(Check.duplication))
       ...const DuplicationCheck().run(
         root,
         minBlockSize: settings.minBlockSize,
+        minLines: settings.minLines,
+        stats: stats,
         include: scope.scansForDuplication,
       ),
   ];
@@ -331,6 +340,8 @@ Future<List<Finding>> analyzeWorkspace(
   IgnoreMode ignores = IgnoreMode.apply,
   int? maxCycleSize,
   int? minBlockSize,
+  int? minLines,
+  DuplicationStats? duplicationStats,
   int? maxComplexity,
   bool allowUnresolved = false,
   bool? reportGenerated,
@@ -363,11 +374,12 @@ Future<List<Finding>> analyzeWorkspace(
       settings: base.overriddenBy(
         maxCycleSize: maxCycleSize,
         minBlockSize: minBlockSize,
+        minLines: minLines,
         maxComplexity: maxComplexity,
         reportGenerated: reportGenerated,
         duplicationIncludesTests: duplicationIncludesTests,
       ),
-    ).execute(ignores);
+    ).execute(ignores, revisit ? null : duplicationStats);
   }
 
   // The first pass sees every outgoing reference regardless of reachability.

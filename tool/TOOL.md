@@ -52,6 +52,8 @@ dallow and analyzer versions in the binary.
 | `--write-baseline` | Save current findings to the given file and exit `0` | off |
 | `--max-cycle-size` | Skip cycles larger than this many files | unlimited |
 | `--min-block-size` | Minimum repeated block size in tokens | `50` |
+| `--min-lines` | Minimum line span of each repeated block | `1` |
+| `--threshold` | Fail above this duplication percentage (0–100), even with `--fail-on never` | Off |
 | `-c, --config` | Use the given settings file for every package | `dallow.yaml` |
 | `--include-tests` | Scan test directories for duplication | off |
 | `--include-generated` | Include generated files in reports and scores | off |
@@ -121,6 +123,10 @@ Use `complexity . --hotspots` in a Git checkout to prioritise frequently
 changed, complex files. Choose console, Markdown or JSON. The JSON
 `hotspots` array is separate from the findings and never affects the gate.
 
+For `analyze` and `duplication`, read `summary.duplicationPercent` in JSON.
+Set `duplication.min-lines` and `duplication.threshold` in `dallow.yaml`
+to keep the same limits across runs.
+
 ### Score badge
 
 ```sh
@@ -145,7 +151,7 @@ README and add this Markdown.
 | Code | Meaning |
 | --- | --- |
 | `0` | Nothing reached the failure threshold, or the baseline was written |
-| `1` | Findings at or above the `--fail-on` threshold |
+| `1` | Findings at or above `--fail-on` or duplication above `--threshold` |
 | `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
 | `69` | No Dart SDK found at runtime |
 | `70` | Unexpected analysis failure. See stderr for the path and error |

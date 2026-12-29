@@ -12,7 +12,11 @@ export 'src/checks/circular_import_check.dart' show minCycleSize;
 export 'src/checks/complexity_check.dart'
     show defaultMaxComplexity, minComplexityThreshold;
 export 'src/checks/duplication_check.dart'
-    show defaultDuplicateBlockSize, minDuplicateBlockSize;
+    show
+        DuplicationStats,
+        defaultDuplicateBlockSize,
+        defaultDuplicateLines,
+        minDuplicateBlockSize;
 export 'src/checks/hotspots.dart';
 export 'src/config/dallow_config.dart';
 export 'src/config/localization_output.dart';
