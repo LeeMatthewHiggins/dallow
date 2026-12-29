@@ -102,6 +102,8 @@ const _ruleSeverities = <CheckKind, Severity>{
   CheckKind.deadCode: Severity.warning,
   CheckKind.unparseablePubspec: Severity.error,
   CheckKind.unusedDependency: Severity.warning,
+  CheckKind.unusedDevDependency: Severity.warning,
+  CheckKind.testOnlyDependency: Severity.warning,
   CheckKind.missingDependency: Severity.error,
   CheckKind.misplacedDependency: Severity.warning,
   CheckKind.circularImport: Severity.warning,
@@ -120,6 +122,9 @@ const _ruleDescriptions = <CheckKind, String>{
   CheckKind.unparseablePubspec: 'A pubspec.yaml file could not be parsed.',
   CheckKind.unusedDependency:
       'A dependency declared in pubspec.yaml that is never imported.',
+  CheckKind.unusedDevDependency: 'A dev dependency with no detected use.',
+  CheckKind.testOnlyDependency:
+      'A dependency used only outside lib/, bin/, hook/ and web/.',
   CheckKind.missingDependency:
       'A package imported in code but absent from pubspec.yaml.',
   CheckKind.misplacedDependency:

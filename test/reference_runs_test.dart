@@ -174,15 +174,18 @@ projects:
       );
     });
 
-    test('groups the three dependency kinds together', () {
+    test('groups all dependency kinds together', () {
       final run = runOf([
+        finding(CheckKind.unparseablePubspec, 'invalid'),
         finding(CheckKind.unusedDependency, 'unused'),
+        finding(CheckKind.unusedDevDependency, 'unused dev'),
+        finding(CheckKind.testOnlyDependency, 'test only'),
         finding(CheckKind.missingDependency, 'missing'),
         finding(CheckKind.misplacedDependency, 'misplaced'),
         finding(CheckKind.deadCode, 'dead'),
       ]);
 
-      expect(run.dependencyFindings, hasLength(3));
+      expect(run.dependencyFindings, hasLength(6));
     });
   });
 
