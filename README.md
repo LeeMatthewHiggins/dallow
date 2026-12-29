@@ -142,7 +142,12 @@ The SARIF 2.1.0 report uses finding kinds as rule IDs and maps `info` to
 | `1` | At least one finding reached the threshold |
 | `64` | Invalid command, path, configuration, Git ref or baseline, or a badge write failed |
 | `69` | No Dart SDK found. Put `dart` on `PATH` or set `DART_SDK` to the SDK root |
+| `70` | Unexpected analysis failure. See stderr for the path and error |
 | `78` | A source file, internal import or export, or declared dependency couldn't be resolved |
+
+For exit `70`, stderr contains a single diagnostic line. With `--format json`,
+stdout contains an `error` object with `code`, `path` and `message` fields.
+No findings are available, even with `--fail-on never`.
 
 For exit `78`, run `dart pub get` or `flutter pub get`, check the reported
 paths and regenerate missing files. With `--allow-unresolved`, incomplete

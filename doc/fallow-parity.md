@@ -143,7 +143,7 @@ and Flutter projects with the default settings.
 | `--fail-on-regression`, `--tolerance`, regression baselines | None | No |
 | `--baseline-mode count`, stale-baseline and growth gates, `baselines prune` | Identity matching only | Partial |
 | Rule severities in config (`error`, `warn`, `off`) | `rules:` in `dallow.yaml` (`error`, `warning`, `info`, `off`) | Yes |
-| Exit codes `0`, `1`, `2` | `0`, `1`, `64`, `69`, `78` | Different by design |
+| Exit codes `0`, `1`, `2` | `0`, `1`, `64`, `69`, `70`, `78` | Different by design |
 
 ### Suppression
 
