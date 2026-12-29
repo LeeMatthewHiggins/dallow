@@ -67,6 +67,8 @@ A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Use `entry` globs for files
 called externally. In `overrides`, each item pairs `files` globs with
 `rules`. The last match for each kind wins. Flags take precedence.
+Set `dead-code.used-annotations` to names such as `RoutePage` or `injectable`
+to keep annotated declarations and all members of annotated types.
 Use `// dallow-ignore: <kind>` on a finding's line or the line above it
 to suppress that kind. A bare `// dallow-ignore` suppresses all kinds.
 Use `// dallow-ignore-file: circular-import` anywhere in the reported file

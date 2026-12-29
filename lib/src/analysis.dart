@@ -194,6 +194,7 @@ class _AnalysisRun {
       if (checks.contains(Check.deadCode))
         ...DeadCodeCheck(
           isEntry: scope.isEntry,
+          usedAnnotations: settings.usedAnnotations,
         ).run(graph).where(scope.reportsFinding),
       if (checks.contains(Check.circularImports))
         ...const CircularImportCheck()

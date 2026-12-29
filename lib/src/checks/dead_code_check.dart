@@ -38,9 +38,10 @@ import 'package:dallow/src/graph/code_graph.dart';
 /// The check is deliberately conservative: a false "dead member" is worse than
 /// a miss, so anything reachable through inheritance or an annotation is kept.
 class DeadCodeCheck {
-  const DeadCodeCheck({this.isEntry});
+  const DeadCodeCheck({this.isEntry, this.usedAnnotations = const {}});
 
   final bool Function(String relativePath)? isEntry;
+  final Set<String> usedAnnotations;
 
   List<Finding> run(CodeGraph graph) {
     final participants = _inheritanceParticipants(graph);
@@ -110,6 +111,7 @@ class DeadCodeCheck {
       ),
       ...graph.exportedApi,
       ...graph.unownedReferences,
+      if (usedAnnotations.isNotEmpty) ..._annotationRoots(graph),
       ...graph.memberNodes.where(
         (m) =>
             m.isConsumerFile ||
@@ -127,6 +129,46 @@ class DeadCodeCheck {
       queue.addAll(node.references);
     }
     return reachable;
+  }
+
+  /// A type annotation covers all members. An annotation on one member
+  /// also keeps its declaring type, but doesn't expose sibling members.
+  Iterable<CodeNode> _annotationRoots(CodeGraph graph) sync* {
+    final annotated = graph.nodes.where((n) => _isAnnotated(n.element)).toSet();
+    yield* annotated;
+    // Constructors and enum constants are represented by their enclosing
+    // type in the graph. Keep that type without exposing unrelated members.
+    for (final node in graph.nodes) {
+      final type = node.element;
+      if (type is! InterfaceElement) continue;
+      if (type.constructors.any(_isAnnotated) ||
+          (type is EnumElement && type.constants.any(_isAnnotated))) {
+        yield node;
+      }
+    }
+    for (final member in graph.memberNodes) {
+      final owner = member.owner;
+      if (annotated.contains(owner)) {
+        yield member;
+      } else if (_isAnnotated(member.element)) {
+        yield member;
+        if (owner != null) yield owner;
+      }
+    }
+  }
+
+  /// Match the resolved name so import prefixes and named constructors
+  /// don't affect how a configured annotation is recognised.
+  bool _isAnnotated(Element element) {
+    for (final annotation in element.metadata.annotations) {
+      final name = switch (annotation.element) {
+        ConstructorElement(:final enclosingElement) => enclosingElement.name,
+        GetterElement(:final name) => name,
+        _ => null,
+      };
+      if (usedAnnotations.contains(name)) return true;
+    }
+    return false;
   }
 
   /// True when the VM or native code uses [node] without a Dart reference:
