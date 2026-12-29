@@ -77,6 +77,16 @@ optional. A `-r` run adds `package`, the member's path in the workspace.
 Read the numeric `score` and string `grade` directly from each
 `project-health` finding.
 
+## Hotspots
+
+To prioritise refactoring, rank files by commits times summed complexity.
+The JSON `hotspots` array holds `file`, `commits`, `complexity` and `score`.
+Use a Git checkout with enough history for the chosen window.
+
+```sh
+dallow complexity . --hotspots --since '90 days ago' --min-commits 2 --top 5 --format json
+```
+
 ## Score badge
 
 Use `analyze` to create or refresh a [score badge](https://github.com/LeeMatthewHiggins/dallow#score-badge)
@@ -165,6 +175,10 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 | `--changed-since` | Filter source files using the merge base of a Git ref and HEAD |
 | `--baseline` | Ignore the findings recorded in a baseline file |
 | `--write-baseline` | Record current findings as a baseline and exit `0` |
+| `--hotspots` | Rank files in `complexity` reports (console, Markdown or JSON) |
+| `--since` | Git date for hotspot history (default six months ago) |
+| `--min-commits` | Minimum commits per hotspot (default 1) |
+| `--top` | Maximum hotspots to show (default 10) |
 | `--max-complexity` | Complexity limit (default 10) |
 | `--min-block-size` | Minimum duplicated block, in tokens (default 50) |
 | `--max-cycle-size` | Skip cycles larger than this many files |

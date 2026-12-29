@@ -190,6 +190,8 @@ abstract class _CheckCommand extends Command<int> {
   /// Only a full analysis produces a score suitable for a project badge.
   File? get badge => null;
 
+  Future<Hotspots?> _hotspots(String root, ReportFormat format) async => null;
+
   @override
   Future<int> run() async {
     final rest = argResults!.rest;
@@ -243,17 +245,22 @@ abstract class _CheckCommand extends Command<int> {
       throw _UsageError('No such directory: $root');
     }
     final badgeFile = badge;
+    final format = ReportFormat.values.firstWhere(
+      (f) => f.flag == argResults!['format'],
+    );
+    final hotspots = await _hotspots(root, format);
     final explicitConfig = _explicitConfig();
     final rootConfig = explicitConfig ?? DallowConfig.forPackage(root);
     final overrides = _overrides();
     _validateBoundaries(rootConfig);
 
     final result = _recursive
-        ? await _analyzeWorkspace(root, explicitConfig, overrides)
+        ? await _analyzeWorkspace(root, explicitConfig, overrides, hotspots)
         : await analyze(
             root,
             checks: checks,
             ignores: _ignores,
+            hotspots: hotspots,
             allowUnresolved: _allowUnresolved,
             config: rootConfig.overriddenBy(
               maxCycleSize: overrides.maxCycleSize,
@@ -280,10 +287,7 @@ abstract class _CheckCommand extends Command<int> {
         !findings.any((f) => f.kind == CheckKind.unparseablePubspec)) {
       _writeBadge(badgeFile, findings);
     }
-    final format = ReportFormat.values.firstWhere(
-      (f) => f.flag == argResults!['format'],
-    );
-    stdout.writeln(Reporter(format).render(gated));
+    stdout.writeln(Reporter(format, hotspots: hotspots?.ranked).render(gated));
     return exitCodeFor(gated, failOn: _failOn(rootConfig));
   }
 
@@ -376,6 +380,7 @@ abstract class _CheckCommand extends Command<int> {
     String root,
     DallowConfig? explicitConfig,
     _Overrides overrides,
+    Hotspots? hotspots,
   ) async {
     var discovery = discoverWorkspace(root);
     if (discovery.packageRoots.isEmpty) {
@@ -419,6 +424,7 @@ abstract class _CheckCommand extends Command<int> {
       duplicationIncludesTests: overrides.duplicationIncludesTests,
       config: explicitConfig,
       discovery: discovery,
+      hotspots: hotspots,
     );
   }
 
@@ -578,6 +584,54 @@ class _DuplicationCommand extends _CheckCommand {
 }
 
 class _ComplexityCommand extends _CheckCommand {
+  _ComplexityCommand() {
+    argParser
+      ..addFlag(
+        'hotspots',
+        negatable: false,
+        help: 'Rank files by commit count times summed cyclomatic complexity.',
+      )
+      ..addOption(
+        'since',
+        valueHelp: 'date',
+        defaultsTo: Hotspots.defaultSince,
+        help: 'Git date marking the beginning of the hotspot window.',
+      )
+      ..addOption(
+        'min-commits',
+        valueHelp: 'count',
+        help: 'Minimum commits (default ${Hotspots.defaultMinCommits}).',
+      )
+      ..addOption(
+        'top',
+        valueHelp: 'count',
+        help: 'Maximum hotspots to show (default ${Hotspots.defaultLimit}).',
+      );
+  }
+
+  @override
+  Future<Hotspots?> _hotspots(String root, ReportFormat format) async {
+    if (!(argResults!['hotspots'] as bool)) {
+      if (['since', 'min-commits', 'top'].any(argResults!.wasParsed)) {
+        throw _UsageError('--since, --min-commits and --top need --hotspots.');
+      }
+      return null;
+    }
+    if (!format.supportsHotspots || argResults!.wasParsed('write-baseline')) {
+      throw _UsageError(
+        'Use --hotspots with console, json or markdown and without '
+        '--write-baseline.',
+      );
+    }
+    return Hotspots.fromGit(
+      root,
+      since: argResults!['since'] as String,
+      minCommits:
+          _threshold('min-commits', minimum: 1) ?? Hotspots.defaultMinCommits,
+      limit: _threshold('top', minimum: 1) ?? Hotspots.defaultLimit,
+    );
+  }
+
   @override
   String get name => 'complexity';
 

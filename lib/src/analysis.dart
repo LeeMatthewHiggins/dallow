@@ -4,6 +4,7 @@ import 'package:dallow/src/checks/complexity_check.dart';
 import 'package:dallow/src/checks/dead_code_check.dart';
 import 'package:dallow/src/checks/dependency_check.dart';
 import 'package:dallow/src/checks/duplication_check.dart';
+import 'package:dallow/src/checks/hotspots.dart';
 import 'package:dallow/src/config/dallow_config.dart';
 import 'package:dallow/src/config/source_scope.dart';
 import 'package:dallow/src/finding.dart';
@@ -84,7 +85,8 @@ enum IgnoreMode {
 /// Runs the requested [checks] against the package rooted at [rootPath] — an
 /// absolute path, or one relative to the current directory — and returns the
 /// combined findings. The symbol graph is built at most once and
-/// shared across the checks that need it.
+/// shared across the checks that need it. Pass [hotspots] to collect a
+/// ranking from the complexity measurements without resolving files twice.
 ///
 /// Suppressed findings are excluded from the report and score. Set [ignores]
 /// to [IgnoreMode.raw] to measure the code without applying directives.
@@ -106,6 +108,7 @@ Future<List<Finding>> analyze(
   bool? reportGenerated,
   bool? duplicationIncludesTests,
   DallowConfig? config,
+  Hotspots? hotspots,
 }) async {
   final root = p.normalize(p.absolute(rootPath));
   final settings = (config ?? DallowConfig.forPackage(root)).overriddenBy(
@@ -119,6 +122,7 @@ Future<List<Finding>> analyze(
     root: root,
     checks: checks,
     settings: settings,
+    hotspots: hotspots,
     allowUnresolved: allowUnresolved,
   );
 
@@ -131,6 +135,7 @@ class _AnalysisRun {
     required this.root,
     required this.checks,
     required this.settings,
+    required this.hotspots,
     required this.allowUnresolved,
     this.siblings,
   }) : scope = SourceScope(root: root, config: settings);
@@ -138,6 +143,7 @@ class _AnalysisRun {
   final String root;
   final Set<Check> checks;
   final DallowConfig settings;
+  final Hotspots? hotspots;
   final bool allowUnresolved;
   final SourceScope scope;
   final SiblingReferences? siblings;
@@ -230,6 +236,7 @@ class _AnalysisRun {
       maxComplexity: settings.maxComplexity,
       include: scope.reports,
     );
+    hotspots?.add(root, result.functions);
     _complexity = result;
     return result.findings;
   }
@@ -330,6 +337,7 @@ Future<List<Finding>> analyzeWorkspace(
   bool? duplicationIncludesTests,
   DallowConfig? config,
   WorkspaceDiscovery? discovery,
+  Hotspots? hotspots,
 }) async {
   final normalisedRoot = p.normalize(p.absolute(root));
   final resolved = discovery ?? discoverWorkspace(normalisedRoot);
@@ -339,7 +347,10 @@ Future<List<Finding>> analyzeWorkspace(
       ? SiblingReferences(normalisedRoot)
       : null;
 
-  Future<List<Finding>> analyzeMember(String packageRoot) {
+  Future<List<Finding>> analyzeMember(
+    String packageRoot, {
+    bool revisit = false,
+  }) {
     final base =
         config ??
         DallowConfig.forPackage(packageRoot, fallbackRoot: normalisedRoot);
@@ -348,6 +359,7 @@ Future<List<Finding>> analyzeWorkspace(
       checks: checks,
       allowUnresolved: allowUnresolved,
       siblings: siblings,
+      hotspots: revisit ? null : hotspots,
       settings: base.overriddenBy(
         maxCycleSize: maxCycleSize,
         minBlockSize: minBlockSize,
@@ -367,7 +379,7 @@ Future<List<Finding>> analyzeWorkspace(
   final aggregated = <Finding>[];
   for (final packageRoot in resolved.packageRoots) {
     final findings = siblings?.revisit.contains(packageRoot) ?? false
-        ? await analyzeMember(packageRoot)
+        ? await analyzeMember(packageRoot, revisit: true)
         : results[packageRoot]!;
     final relative = p.relative(packageRoot, from: normalisedRoot);
     final label = relative == '.' ? '.' : p.split(relative).join('/');
