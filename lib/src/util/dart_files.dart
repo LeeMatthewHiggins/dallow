@@ -18,7 +18,8 @@ const _skippedDirs = {
 /// Build and tooling directories are skipped, and the walk does not descend
 /// into nested packages — any subdirectory carrying its own `pubspec.yaml` is
 /// a separate package whose sources belong to it, not to [rootPath].
-List<String> listDartFiles(String rootPath) {
+/// [onLink] lets a caller detect incomplete coverage without following links.
+List<String> listDartFiles(String rootPath, {void Function(Link)? onLink}) {
   final root = Directory(rootPath);
   if (!root.existsSync()) return const [];
 
@@ -27,20 +28,22 @@ List<String> listDartFiles(String rootPath) {
   while (stack.isNotEmpty) {
     final dir = stack.removeLast();
     for (final entity in dir.listSync(followLinks: false)) {
-      if (entity is File) {
-        if (entity.path.endsWith('.dart')) files.add(entity.path);
-        continue;
+      if (entity is File && entity.path.endsWith('.dart')) {
+        files.add(entity.path);
+      } else if (entity is Link) {
+        onLink?.call(entity);
+      } else if (entity is Directory && _inPackage(entity)) {
+        stack.add(entity);
       }
-      if (entity is! Directory) continue;
-      final name = p.basename(entity.path);
-      if (_skippedDirs.contains(name)) continue;
-      if (File(p.join(entity.path, 'pubspec.yaml')).existsSync()) continue;
-      stack.add(entity);
     }
   }
   files.sort();
   return files;
 }
+
+bool _inPackage(Directory directory) =>
+    !_skippedDirs.contains(p.basename(directory.path)) &&
+    !File(p.join(directory.path, 'pubspec.yaml')).existsSync();
 
 /// True when [relativePath] sits under the package `lib/` directory.
 bool isUnderLib(String relativePath) {

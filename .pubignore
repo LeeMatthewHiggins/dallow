@@ -8,3 +8,4 @@ test/
 # Internal build script for the standalone-binary `dw` tool packaging;
 # not needed by package consumers.
 tool/
+action.yml

@@ -68,6 +68,11 @@ void main() {
     });
   });
 
+  test('workspace findings include the member path in SARIF', () {
+    final result = theResults([located.withPackage('packages/app')]).single;
+    expect(jsonEncode(result), contains('packages/app/lib/src/foo.dart'));
+  });
+
   group('tool.driver', () {
     test('names dallow and carries an informationUri', () {
       final driver = theDriver([located]);

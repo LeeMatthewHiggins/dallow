@@ -10,13 +10,17 @@ void main() {
   const agentsPath = 'AGENTS.md';
   const commands = [
     'analyze',
+    'init',
+    'config',
+    'fix',
     'dead-code',
     'deps',
     'circular',
+    'boundaries',
     'duplication',
     'complexity',
   ];
-  const exitCodes = ['0', '1', '64', '69', '78'];
+  const exitCodes = ['0', '1', '64', '69', '70', '78'];
   final longFlag = RegExp('--([a-z][a-z-]+)');
 
   late String skill;
@@ -50,34 +54,36 @@ void main() {
       }
     });
 
-    test(
-      'documents every flag the analyze command accepts',
-      () async {
-        final help = await Process.run(
-          Platform.resolvedExecutable,
-          ['run', 'bin/dallow.dart', 'analyze', '--help'],
-        );
-        expect(help.exitCode, 0, reason: '${help.stderr}');
-        final flags =
-            longFlag
-                .allMatches('${help.stdout}')
-                .map((match) => match.group(1)!)
-                .toSet()
-              ..remove('help');
+    for (final command in ['analyze', 'complexity']) {
+      test(
+        'documents every flag the $command command accepts',
+        () async {
+          final help = await Process.run(
+            Platform.resolvedExecutable,
+            ['run', 'bin/dallow.dart', command, '--help'],
+          );
+          expect(help.exitCode, 0, reason: '${help.stderr}');
+          final flags =
+              longFlag
+                  .allMatches('${help.stdout}')
+                  .map((match) => match.group(1)!)
+                  .toSet()
+                ..remove('help');
 
-        expect(flags, isNotEmpty);
-        for (final flag in flags) {
-          expect(skill, contains('`--$flag`'), reason: '--$flag');
-        }
-        for (final path in ['README.md', 'tool/TOOL.md']) {
-          final doc = File(path).readAsStringSync();
+          expect(flags, isNotEmpty);
           for (final flag in flags) {
-            expect(doc, contains('--$flag'), reason: '$path lacks --$flag');
+            expect(skill, contains('`--$flag`'), reason: '--$flag');
           }
-        }
-      },
-      timeout: const Timeout(Duration(minutes: 2)),
-    );
+          for (final path in ['README.md', 'tool/TOOL.md']) {
+            final doc = File(path).readAsStringSync();
+            for (final flag in flags) {
+              expect(doc, contains('--$flag'), reason: '$path lacks --$flag');
+            }
+          }
+        },
+        timeout: const Timeout(Duration(minutes: 2)),
+      );
+    }
 
     test('shows the JSON fields a finding carries', () {
       const sample = Finding(

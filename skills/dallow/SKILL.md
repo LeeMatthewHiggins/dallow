@@ -25,11 +25,15 @@ checks and scoring work.
 
 ```sh
 dallow analyze [path]      # every check (default path: current directory)
+dallow init [path]         # create a starter dallow.yaml
+dallow config [path]       # print resolved YAML settings and their source
+dallow fix [path] --dry-run # preview fixes without changing files
 dallow dead-code [path]    # unreachable symbols and members
 dallow deps [path]         # pubspec.yaml against actual imports
 dallow circular [path]     # import cycles
+dallow boundaries [path]   # import and export rules from dallow.yaml
 dallow duplication [path]  # duplicated token blocks
-dallow complexity [path]   # cyclomatic complexity and a complexity-only score
+dallow complexity [path]   # cyclomatic and cognitive complexity
 ```
 
 Use `--format json` for machine-readable reports. Progress goes to stderr.
@@ -40,7 +44,16 @@ dallow analyze . --format json --fail-on never
 ```
 
 For a monorepo (melos, a pub workspace or nested packages), add `-r` to
-analyse each member separately.
+analyse each member separately. Both `--workspace` and `--changed-workspaces`
+imply `-r` and select members before analysis. If `--workspace` patterns
+match no packages, dallow lists the available packages and exits `64`.
+If no selected member changed, `--changed-workspaces` exits `0` and leaves
+any baseline untouched. Changes to the root `dallow.yaml`,
+`analysis_options.yaml` or `pubspec.yaml` count for every selected member.
+
+```sh
+dallow analyze . --workspace 'packages/*' --workspace '!packages/demo' --changed-workspaces origin/main --format json
+```
 
 ## Output
 
@@ -66,6 +79,16 @@ This sample shows one warning from `dallow dead-code . --format json`.
 optional. A `-r` run adds `package`, the member's path in the workspace.
 Read the numeric `score` and string `grade` directly from each
 `project-health` finding.
+
+## Hotspots
+
+To prioritise refactoring, rank files by commits times summed complexity.
+The JSON `hotspots` array holds `file`, `commits`, `complexity` and `score`.
+Use a Git checkout with enough history for the chosen window.
+
+```sh
+dallow complexity . --hotspots --since '90 days ago' --min-commits 2 --top 5 --format json
+```
 
 ## Score badge
 
@@ -95,10 +118,15 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 | Kind | Meaning | Action |
 | --- | --- | --- |
 | `dead-code` | A symbol no entrypoint reaches | Verify usage before removal |
+| `unparseable-pubspec` | Invalid package manifest | Fix the reported `pubspec.yaml` and rerun the skipped package |
+| `unused-file` | A file with no reachable declarations | Check imports and entrypoints before removing it |
 | `unused-dependency` | Declared in `pubspec.yaml` with no detected import | Check for tools, assets and conditional imports before removal |
+| `unused-dev-dependency` | A dev dependency with no detected use | Check for builders, lints and CLI tools before removal |
+| `test-only-dependency` | A regular dependency used only outside `lib/`, `bin/`, `hook/` and `web/` | Check for runtime uses before moving to `dev_dependencies` |
 | `missing-dependency` | Imported, not declared | Add it to `pubspec.yaml` |
 | `misplaced-dependency` | A dev-dependency imported from `lib/` | Move it to `dependencies` |
 | `circular-import` | A cycle of imports or exports | Check for barrel files before changing the imports |
+| `boundary-violation` | A forbidden dependency or an unassigned file | Use an allowed API or review the configured zones |
 | `duplicate-code` | A token block repeated elsewhere | Extract the shared code if it is real logic |
 | `high-complexity` | A function over the complexity limit | Simplify the branches or split the function |
 | `project-health` | The package's score and grade | Report both |
@@ -107,13 +135,18 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 
 ## Acting on dead code
 
+Preview `dallow fix . --dry-run` before applying `dallow fix .`. It handles
+simple unused dependencies and unreferenced private functions, methods
+and constants in one package. Check tool and asset dependencies before
+applying. Run `pub get`, analysis and tests after edits.
+
 Verify findings before deleting code.
 
-1. Search the whole repository for the symbol. dallow can miss references
-   from sibling packages.
+1. Use `-r` without package filters to include all sibling callers.
+   Verify references in code outside the analysed workspace.
 2. Preserve symbols used by reflection, code generation or native code.
-   Use `@pragma('vm:entry-point')` for VM entrypoints. Document other
-   exceptions with an inline suppression.
+   Use `@pragma('vm:entry-point')` for VM entrypoints. For annotations
+   recognised by a framework, configure `dead-code.used-annotations`.
 3. Delete in small batches, then run `dart analyze` and the tests.
 4. Run dallow again to find code used only by the removed symbols.
 
@@ -140,16 +173,25 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 
 | Flag | Purpose |
 | --- | --- |
-| `--format` | `console`, `json`, `markdown` or `sarif` |
+| `--format` | `console`, `json`, `markdown`, `sarif`, `github-annotations` or `codeclimate` |
 | `--badge` | Write a score badge to `<file.svg>` (`analyze` only) |
 | `--fail-on` | Exit `1` at or above `error` (default), `warning` or `info`. Use `never` to collect findings only |
 | `--recursive` | Analyse every package in a monorepo (`-r`) |
+| `--workspace` | Select members by name or path glob. Repeat to combine and prefix with `!` to exclude |
+| `--changed-workspaces` | Analyse members touched in `<ref>...HEAD` |
 | `--config` | Use this file instead of the package's `dallow.yaml` |
 | `--changed-since` | Filter source files using the merge base of a Git ref and HEAD |
 | `--baseline` | Ignore the findings recorded in a baseline file |
 | `--write-baseline` | Record current findings as a baseline and exit `0` |
-| `--max-complexity` | Complexity limit (default 10) |
+| `--hotspots` | Rank files in `complexity` reports (console, Markdown or JSON) |
+| `--since` | Git date for hotspot history (default six months ago) |
+| `--min-commits` | Minimum commits per hotspot (default 1) |
+| `--top` | Maximum hotspots to show (default 10) |
+| `--max-complexity` | Cyclomatic complexity limit (default 10) |
+| `--max-cognitive` | Cognitive complexity limit (default 15). Affects findings and CI only |
 | `--min-block-size` | Minimum duplicated block, in tokens (default 50) |
+| `--min-lines` | Minimum line span for each copy (default 1) |
+| `--threshold` | Fail when `summary.duplicationPercent` exceeds this limit (0–100), even with `--fail-on never` |
 | `--max-cycle-size` | Skip cycles larger than this many files |
 | `--include-tests` | Scan test directories for duplication too |
 | `--include-generated` | Report findings in generated code too |
@@ -161,20 +203,44 @@ dallow analyze . --baseline .dallow-baseline.json --fail-on warning
 Settings that should persist belong in `dallow.yaml` at the package root.
 Flags override it. Every key is optional, and an unknown key is an error.
 
+Use `dallow init` to create a commented starter. An existing file is left
+untouched and the command exits `64`. Run `dallow config` with the same
+settings flags as the check to see their effect. `--config` selects a file,
+otherwise the package file takes priority over the workspace file.
+Declared pub and melos members inherit that fallback even when checked
+directly. `dallow config -r` shows each member with the shared workspace
+`fail-on` and duplication threshold.
+
 ```yaml
 exclude:
   - lib/l10n/**
 fail-on: warning
 rules:
   circular-import: off      # error | warning | info | off, per finding kind
+entry: [lib/src/hooks/**]
+dead-code:
+  used-annotations: [RoutePage, injectable]
+overrides:
+  - files: [lib/src/experimental/**]
+    rules: {dead-code: info}
 dependencies:
   ignore: [build_runner]
 duplication:
   min-block-size: 50
+  min-lines: 5
+  threshold: 3
   exclude: [lib/data/**]
 complexity:
   max-complexity: 15
+  max-cognitive: 20
 ```
+
+Set `boundaries.preset` to `layered` or `feature-first` for a standard
+layout. For custom layouts, map `boundaries.zones` to glob lists and
+`boundaries.rules` to the zones each may import.
+
+Use `entry` for files called externally. Their symbols and dependencies stay
+reachable. For each finding kind, the last matching rule in `overrides` wins.
 
 Generated code (`*.g.dart`, `*.freezed.dart`, `gen-l10n` output, files with a
 generated-code banner) and duplication in test directories are left out by
@@ -201,10 +267,11 @@ Use it only for a reviewed exception.
 
 | Code | Meaning |
 | --- | --- |
-| `0` | Nothing at or above `--fail-on` |
-| `1` | Findings at or above `--fail-on` |
-| `64` | Invalid arguments, configuration, Git ref or baseline, or a badge write failure |
+| `0` | The command completed and any gates passed |
+| `1` | A gate failed or files changed during `fix` |
+| `64` | Invalid arguments, configuration, Git ref or baseline, or a badge or config write failure |
 | `69` | No Dart SDK found |
+| `70` | Unexpected analysis failure. See stderr for the path and error |
 | `78` | Unresolved source. Run `pub get` and check the reported paths |
 
 ## Reporting to the user

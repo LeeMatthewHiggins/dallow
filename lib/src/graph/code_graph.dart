@@ -154,14 +154,14 @@ class CodeNode {
   final Set<CodeNode> references = {};
 }
 
-/// A function-like body whose cyclomatic complexity can be measured without
-/// re-parsing source files outside [CodeGraph.build].
+/// Cyclomatic and cognitive complexity measured in one walk of a body.
 class FunctionComplexity {
   const FunctionComplexity({
     required this.symbol,
     required this.relativePath,
     required this.line,
     required this.complexity,
+    this.cognitiveComplexity = 0,
     this.isClosure = false,
   });
 
@@ -169,6 +169,7 @@ class FunctionComplexity {
   final String relativePath;
   final int line;
   final int complexity;
+  final int cognitiveComplexity;
 
   /// Whether this is an anonymous function rather than a declared function,
   /// method or constructor.
@@ -178,7 +179,10 @@ class FunctionComplexity {
 /// The resolved symbol graph for a single package, plus the file-level import
 /// graph used for circular-dependency detection.
 class CodeGraph {
-  CodeGraph._(this.rootPath);
+  CodeGraph._(this.rootPath, this._onExternalReference);
+
+  final void Function(Element element, {required bool exported})?
+  _onExternalReference;
 
   final String rootPath;
 
@@ -191,10 +195,18 @@ class CodeGraph {
   /// inside the analysed package.
   final Map<String, Set<String>> imports = {};
 
+  /// Direct imports and exports for boundary checks. Includes conditional
+  /// targets without changing the edges used for cycle detection.
+  final Set<({String source, String target, int line})> importSites = {};
+
   final Set<CodeNode> _exportedApi = {};
   final List<FunctionComplexity> _functions = [];
   final List<ResolutionProblem> _resolutionProblems = [];
   final Set<CodeNode> _unownedReferences = {};
+
+  // A conditional target in a sibling has no local node to attach an edge
+  // to. Remember which default declarations were referenced or re-exported.
+  Map<Element, bool>? _conditionalUses;
 
   /// Symbols referenced from code that no node owns — chiefly the members of
   /// an unnamed extension, which cannot be named and so cannot be traced to a
@@ -225,7 +237,16 @@ class CodeGraph {
   ///
   /// [sdkPath] overrides Dart SDK discovery; when omitted the SDK is located
   /// via [resolveSdkPath]. Throws [SdkNotFoundException] when none is found.
-  static Future<CodeGraph> build(String rootPath, {String? sdkPath}) async {
+  /// [onExternalReference] collects references and public re-exports outside
+  /// this graph for a recursive dead-code check.
+  /// Set [collectImportSites] to populate [importSites].
+  static Future<CodeGraph> build(
+    String rootPath, {
+    String? sdkPath,
+    bool collectImportSites = false,
+    void Function(Element element, {required bool exported})?
+    onExternalReference,
+  }) async {
     final sdk = sdkPath ?? resolveSdkPath();
     if (sdk == null) {
       throw const SdkNotFoundException(
@@ -234,7 +255,7 @@ class CodeGraph {
       );
     }
 
-    final graph = CodeGraph._(rootPath);
+    final graph = CodeGraph._(rootPath, onExternalReference);
     final collection = AnalysisContextCollection(
       includedPaths: [rootPath],
       sdkPath: sdk,
@@ -268,6 +289,9 @@ class CodeGraph {
       }
     }
 
+    if (onExternalReference != null && resolvedUnits.any(_hasAlternates)) {
+      graph._conditionalUses = {};
+    }
     for (final unit in resolvedUnits) {
       graph
         .._registerReferences(unit)
@@ -279,10 +303,25 @@ class CodeGraph {
       await graph._registerConditionalAlternates(
         unit,
         collection.contextFor(unit.path).currentSession,
+        collectImportSites: collectImportSites,
       );
     }
 
+    graph._conditionalUses = null;
     return graph;
+  }
+
+  static bool _hasAlternates(ResolvedUnitResult unit) => unit.unit.directives
+      .whereType<NamespaceDirective>()
+      .any((d) => d.configurations.isNotEmpty);
+
+  void _rememberUse(Element element, {bool exported = false}) {
+    final uses = _conditionalUses;
+    if (uses == null) return;
+    final declaration = element.baseElement;
+    uses[declaration] = exported || (uses[declaration] ?? false);
+    final owner = declaration.enclosingElement;
+    if (owner is InstanceElement) uses[owner] ??= false;
   }
 
   /// Records every import or export in [result] of this package's own code
@@ -368,18 +407,34 @@ class CodeGraph {
   /// graph keeps the analyzer's view, so this cannot introduce cycles.
   Future<void> _registerConditionalAlternates(
     ResolvedUnitResult result,
-    AnalysisSession session,
-  ) async {
-    final conditional = result.unit.directives
-        .whereType<NamespaceDirective>()
-        .where((directive) => directive.configurations.isNotEmpty);
-    for (final directive in conditional) {
+    AnalysisSession session, {
+    required bool collectImportSites,
+  }) async {
+    final directives = result.unit.directives.whereType<NamespaceDirective>();
+    for (final directive in directives) {
+      if (!collectImportSites && directive.configurations.isEmpty) continue;
       final defaultLibrary = _defaultLibraryOf(directive);
       if (defaultLibrary == null) continue;
 
+      void record(LibraryElement target) {
+        if (!collectImportSites) return;
+        final keyword = switch (directive) {
+          ImportDirective() => directive.importKeyword,
+          ExportDirective() => directive.exportKeyword,
+        };
+        importSites.add((
+          source: result.path,
+          target: target.firstFragment.source.fullName,
+          line: _lineOf(result, keyword.offset),
+        ));
+      }
+
+      record(defaultLibrary);
       for (final configuration in directive.configurations) {
         final alternate = await _libraryFor(configuration, result, session);
-        if (alternate != null) _linkAlternateLibrary(defaultLibrary, alternate);
+        if (alternate == null) continue;
+        record(alternate);
+        _linkAlternateLibrary(defaultLibrary, alternate);
       }
     }
   }
@@ -399,13 +454,27 @@ class CodeGraph {
   ) {
     final defaults = defaultLibrary.exportNamespace.definedNames2;
     for (final entry in alternate.exportNamespace.definedNames2.entries) {
-      final defaultElement = defaults[entry.key];
-      final alternateNode = ownerOf(entry.value);
-      final defaultNode = ownerOf(defaultElement);
-      if (alternateNode == null || defaultNode == null) continue;
-      defaultNode.references.add(alternateNode);
-      _linkAlternateMembers(defaultElement, entry.value);
+      _linkAlternate(defaults[entry.key], entry.value, member: false);
     }
+  }
+
+  void _linkAlternate(Element? source, Element target, {required bool member}) {
+    if (source == null) return;
+    final lookup = member ? memberNodeOf : ownerOf;
+    final from = lookup(source);
+    final to = lookup(target);
+    if (from != null && to != null) {
+      from.references.add(to);
+    } else {
+      final exported = _conditionalUses?[source.baseElement];
+      if (exported == null) return;
+      if (to == null) {
+        _onExternalReference?.call(target, exported: exported);
+      } else {
+        (exported ? _exportedApi : _unownedReferences).add(to);
+      }
+    }
+    if (!member) _linkAlternateMembers(source, target);
   }
 
   /// Links each member of an alternate type to the same-named member of the
@@ -422,10 +491,7 @@ class CodeGraph {
       ...alternateType.setters,
     ];
     for (final member in members) {
-      final defaultNode = memberNodeOf(_counterpartIn(defaultType, member));
-      final alternateNode = memberNodeOf(member);
-      if (defaultNode == null || alternateNode == null) continue;
-      defaultNode.references.add(alternateNode);
+      _linkAlternate(_counterpartIn(defaultType, member), member, member: true);
     }
   }
 
@@ -470,8 +536,13 @@ class CodeGraph {
     if (!isUnderLib || isUnderLibSrc) return;
 
     for (final element in library.exportNamespace.definedNames2.values) {
+      _rememberUse(element, exported: true);
       final node = ownerOf(element);
-      if (node != null) _exportedApi.add(node);
+      if (node != null) {
+        _exportedApi.add(node);
+      } else {
+        _onExternalReference?.call(element, exported: true);
+      }
     }
   }
 
@@ -886,8 +957,13 @@ class _ReferenceVisitor extends RecursiveAstVisitor<void> {
 
   void _record(Element? referenced) {
     if (referenced == null) return;
+    _graph._rememberUse(referenced);
     final memberTarget = _graph.memberNodeOf(referenced);
     final topLevelTarget = _graph.ownerOf(referenced);
+    if (memberTarget == null && topLevelTarget == null) {
+      _graph._onExternalReference?.call(referenced, exported: false);
+      return;
+    }
 
     final from = _current;
     if (from == null) {
@@ -936,20 +1012,25 @@ class _ComplexityCollector extends RecursiveAstVisitor<void> {
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
-    final owner = _enclosingTypeName(node);
-    final name = owner == null
-        ? node.name.lexeme
-        : '$owner.${node.name.lexeme}';
-    _record(name, node.body);
+    _record(_methodName(node), node.body);
     node.body.accept(this);
+  }
+
+  String _methodName(MethodDeclaration node) {
+    final owner = _enclosingTypeName(node);
+    return owner == null ? node.name.lexeme : '$owner.${node.name.lexeme}';
   }
 
   @override
   void visitConstructorDeclaration(ConstructorDeclaration node) {
-    final owner = _enclosingTypeName(node) ?? '<constructor>';
-    final suffix = node.name == null ? '' : '.${node.name!.lexeme}';
-    _record('$owner$suffix', node.body);
+    _record(_constructorName(node) ?? '<constructor>', node.body);
     node.body.accept(this);
+  }
+
+  String? _constructorName(ConstructorDeclaration node) {
+    final owner = _enclosingTypeName(node);
+    if (owner == null) return null;
+    return node.name == null ? owner : '$owner.${node.name!.lexeme}';
   }
 
   @override
@@ -965,12 +1046,15 @@ class _ComplexityCollector extends RecursiveAstVisitor<void> {
   }
 
   void _record(String symbol, FunctionBody body, {bool isClosure = false}) {
+    final counter = _ComplexityCounter();
+    body.accept(counter);
     _graph._functions.add(
       FunctionComplexity(
         symbol: symbol,
         relativePath: p.relative(_result.path, from: _graph.rootPath),
         line: _result.lineInfo.getLocation(body.parent!.offset).lineNumber,
-        complexity: _ComplexityCounter.count(body),
+        complexity: counter.complexity,
+        cognitiveComplexity: counter.cognitive,
         isClosure: isClosure,
       ),
     );
@@ -996,18 +1080,8 @@ class _ComplexityCollector extends RecursiveAstVisitor<void> {
     var current = node.parent;
     while (current != null) {
       if (current is FunctionDeclaration) return current.name.lexeme;
-      if (current is MethodDeclaration) {
-        final owner = _enclosingTypeName(current);
-        return owner == null
-            ? current.name.lexeme
-            : '$owner.${current.name.lexeme}';
-      }
-      if (current is ConstructorDeclaration) {
-        final owner = _enclosingTypeName(current);
-        if (owner == null) return null;
-        final suffix = current.name == null ? '' : '.${current.name!.lexeme}';
-        return '$owner$suffix';
-      }
+      if (current is MethodDeclaration) return _methodName(current);
+      if (current is ConstructorDeclaration) return _constructorName(current);
       if (current is VariableDeclaration) return current.name.lexeme;
       current = current.parent;
     }
@@ -1019,11 +1093,15 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   _ComplexityCounter();
 
   int complexity = 1;
+  int cognitive = 0;
+  int _depth = 0;
 
-  static int count(FunctionBody body) {
-    final counter = _ComplexityCounter();
-    body.accept(counter);
-    return counter.complexity;
+  /// A nested decision costs one point plus its enclosing decision depth.
+  void _nested(AstNode node) {
+    cognitive += 1 + _depth;
+    _depth++;
+    node.visitChildren(this);
+    _depth--;
   }
 
   @override
@@ -1035,32 +1113,82 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   @override
   void visitIfStatement(IfStatement node) {
     complexity++;
-    super.visitIfStatement(node);
+    final parent = node.parent;
+    _branches(
+      node.expression,
+      node.caseClause,
+      node.thenStatement,
+      node.elseStatement,
+      continuation: parent is IfStatement && parent.elseStatement == node,
+    );
   }
 
   @override
-  void visitForStatement(ForStatement node) {
+  void visitIfElement(IfElement node) {
+    final parent = node.parent;
+    _branches(
+      node.expression,
+      node.caseClause,
+      node.thenElement,
+      node.elseElement,
+      continuation: parent is IfElement && parent.elseElement == node,
+    );
+  }
+
+  // An else-if chain introduces only one level of nesting in either form.
+  void _branches(
+    Expression condition,
+    CaseClause? pattern,
+    AstNode thenBranch,
+    AstNode? otherwise, {
+    required bool continuation,
+  }) {
+    cognitive += continuation ? 1 : 1 + _depth;
+    condition.accept(this);
+    pattern?.accept(this);
+    _body(thenBranch);
+    if (otherwise == null) return;
+    if (otherwise is IfStatement || otherwise is IfElement) {
+      otherwise.accept(this);
+    } else {
+      cognitive++;
+      _body(otherwise);
+    }
+  }
+
+  void _body(AstNode body) {
+    _depth++;
+    body.accept(this);
+    _depth--;
+  }
+
+  void _loop(AstNode header, AstNode body) {
     complexity++;
-    super.visitForStatement(node);
+    cognitive += 1 + _depth;
+    header.accept(this);
+    _body(body);
   }
 
   @override
-  void visitForElement(ForElement node) {
-    complexity++;
-    super.visitForElement(node);
-  }
+  void visitForStatement(ForStatement node) =>
+      _loop(node.forLoopParts, node.body);
 
   @override
-  void visitWhileStatement(WhileStatement node) {
-    complexity++;
-    super.visitWhileStatement(node);
-  }
+  void visitForElement(ForElement node) => _loop(node.forLoopParts, node.body);
 
   @override
-  void visitDoStatement(DoStatement node) {
-    complexity++;
-    super.visitDoStatement(node);
-  }
+  void visitWhileStatement(WhileStatement node) =>
+      _loop(node.condition, node.body);
+
+  @override
+  void visitDoStatement(DoStatement node) => _loop(node.condition, node.body);
+
+  // A switch is a single cognitive decision, regardless of arm count.
+  @override
+  void visitSwitchStatement(SwitchStatement node) => _nested(node);
+
+  @override
+  void visitSwitchExpression(SwitchExpression node) => _nested(node);
 
   @override
   void visitSwitchCase(SwitchCase node) {
@@ -1083,23 +1211,43 @@ class _ComplexityCounter extends RecursiveAstVisitor<void> {
   @override
   void visitCatchClause(CatchClause node) {
     complexity++;
-    super.visitCatchClause(node);
+    _nested(node);
   }
 
   @override
   void visitConditionalExpression(ConditionalExpression node) {
     complexity++;
-    super.visitConditionalExpression(node);
+    _nested(node);
   }
 
   @override
   void visitBinaryExpression(BinaryExpression node) {
     final type = node.operator.type;
-    if (type == TokenType.AMPERSAND_AMPERSAND ||
-        type == TokenType.BAR_BAR ||
-        type == TokenType.QUESTION_QUESTION) {
-      complexity++;
+    if (_logical(type)) {
+      _visitSequence(node, null);
+      return;
     }
+    if (type == TokenType.QUESTION_QUESTION) complexity++;
     super.visitBinaryExpression(node);
+  }
+
+  bool _logical(TokenType type) =>
+      type == TokenType.AMPERSAND_AMPERSAND || type == TokenType.BAR_BAR;
+
+  /// Visit a chain in source order. Each operator increases cyclomatic
+  /// complexity, but only a change of operator starts a new cognitive run.
+  TokenType? _visitSequence(Expression node, TokenType? previous) {
+    if (node is ParenthesizedExpression) {
+      return _visitSequence(node.expression, previous);
+    }
+    if (node is! BinaryExpression || !_logical(node.operator.type)) {
+      node.accept(this);
+      return previous;
+    }
+    final left = _visitSequence(node.leftOperand, previous);
+    final type = node.operator.type;
+    complexity++;
+    if (type != left) cognitive++;
+    return _visitSequence(node.rightOperand, type);
   }
 }

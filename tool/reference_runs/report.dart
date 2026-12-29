@@ -59,6 +59,12 @@ class RunReport {
     '## Health',
     _healthTable(run),
     ..._section(
+      'Unused files',
+      run.of(CheckKind.unusedFile),
+      ['Location'],
+      (finding) => [_location(finding)],
+    ),
+    ..._section(
       'Dead code',
       run.of(CheckKind.deadCode),
       ['Symbol', 'Location'],
@@ -136,9 +142,6 @@ class RunReport {
   static const _readingTheResults = '''
 ## Reading the results
 
-- **dallow analyses one package at a time.** A `lib/src` symbol used only by a
-  sibling package is reported. Suppress it with a `dallow-ignore` comment or
-  export it.
 - **Cycle counts reflect architecture, not defects.** Barrel files and
   mutually dependent layers produce large cycles in healthy codebases.
   `--max-cycle-size` hides the known ones so that new, small cycles stand
@@ -161,7 +164,7 @@ class RunReport {
 
   List<String> _kindRow(ProjectRun run) => [
     run.project.name,
-    _grouped(run.count(CheckKind.deadCode)),
+    _grouped(run.count(CheckKind.deadCode) + run.count(CheckKind.unusedFile)),
     _grouped(run.count(CheckKind.circularImport)),
     _grouped(run.count(CheckKind.duplicateCode)),
     _grouped(run.count(CheckKind.highComplexity)),

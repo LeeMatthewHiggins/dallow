@@ -154,11 +154,11 @@ void main() {
       );
     });
 
-    test("surfaces alpha's dead-code finding, attributed to alpha", () {
-      final deadCode = forPackage(
+    test("attributes alpha's unused file to alpha", () {
+      final unused = forPackage(
         'packages/alpha',
-      ).where((f) => f.kind == CheckKind.deadCode);
-      expect(deadCode.map((f) => f.symbol), contains('deadAlphaSymbol'));
+      ).where((f) => f.kind == CheckKind.unusedFile);
+      expect(unused.single.file, 'lib/src/dead.dart');
     });
 
     test("surfaces beta's missing-dependency error, attributed to beta", () {

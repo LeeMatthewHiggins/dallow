@@ -5,6 +5,7 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/graph/code_graph.dart';
+import 'package:dallow/src/workspace/sibling_references.dart';
 
 /// Flags symbols — both top-level declarations and class members — that are
 /// unreachable from any entrypoint.
@@ -38,16 +39,24 @@ import 'package:dallow/src/graph/code_graph.dart';
 /// The check is deliberately conservative: a false "dead member" is worse than
 /// a miss, so anything reachable through inheritance or an annotation is kept.
 class DeadCodeCheck {
-  const DeadCodeCheck();
+  const DeadCodeCheck({
+    this.isEntry,
+    this.usedAnnotations = const {},
+    this.siblings,
+  });
+
+  final bool Function(String relativePath)? isEntry;
+  final Set<String> usedAnnotations;
+  final SiblingReferences? siblings;
 
   List<Finding> run(CodeGraph graph) {
     final participants = _inheritanceParticipants(graph);
     final surface = _PublicSurface(graph);
     final reachable = _reachableFrom(graph, participants, surface);
+    siblings?.watch(graph, reachable);
 
     return [
-      for (final node in graph.nodes)
-        if (_isDeadTopLevel(node, reachable)) _topLevelFinding(node),
+      ..._topLevelFindings(graph, reachable),
       for (final node in graph.memberNodes)
         if (!participants.contains(node) &&
             _isDeadMember(node, graph, reachable, surface))
@@ -57,6 +66,71 @@ class DeadCodeCheck {
 
   bool _isDeadTopLevel(CodeNode node, Set<CodeNode> reachable) =>
       !reachable.contains(node) && (node.isPrivate || node.isUnderLibSrc);
+
+  /// Only group findings if the file contributes no live declarations.
+  /// A barrel or an unnamed extension can be used without referring to
+  /// any named declaration in the file itself.
+  Iterable<Finding> _topLevelFindings(
+    CodeGraph graph,
+    Set<CodeNode> reachable,
+  ) sync* {
+    final live = <String>{};
+    final dead = <String, List<CodeNode>>{};
+    for (final node in graph.nodes) {
+      if (_isDeadTopLevel(node, reachable)) {
+        (dead[node.relativePath] ??= []).add(node);
+      } else {
+        live.add(node.absolutePath);
+        // A reachable part needs the defining file that declares it.
+        final definingFile =
+            node.element.library?.firstFragment.source.fullName;
+        if (definingFile != null) live.add(definingFile);
+      }
+    }
+    for (final MapEntry(key: path, value: nodes) in dead.entries) {
+      if (live.contains(nodes.first.absolutePath) ||
+          _hasImplicitUses(nodes.first, graph)) {
+        yield* nodes.map(_topLevelFinding);
+      } else {
+        yield Finding(
+          kind: CheckKind.unusedFile,
+          groupedFindings: nodes.map(_topLevelFinding).toList(growable: false),
+          severity: Severity.warning,
+          message:
+              'No declaration in this file is reachable from an entrypoint.',
+          file: path,
+          line: nodes.map((n) => n.line).reduce((a, b) => a < b ? a : b),
+        );
+      }
+    }
+  }
+
+  bool _hasImplicitUses(CodeNode node, CodeGraph graph) {
+    final library = node.element.library;
+    if (library == null) return true;
+    if (library.firstFragment.source.fullName == node.absolutePath &&
+        (library.exportedLibraries.isNotEmpty ||
+            _hasSkippedPart(library, graph))) {
+      return true;
+    }
+    return library.extensions.any(
+      (e) =>
+          e.name == null &&
+          e.firstFragment.libraryFragment.source.fullName == node.absolutePath,
+    );
+  }
+
+  // An analyzer exclusion can omit a part from the graph even though its
+  // declarations are still visible through the library's public API.
+  bool _hasSkippedPart(LibraryElement library, CodeGraph graph) {
+    for (final fragment in library.fragments) {
+      for (final part in fragment.partIncludes) {
+        final path = part.includedFragment?.source.fullName;
+        if (path == null || !graph.imports.containsKey(path)) return true;
+      }
+    }
+    return false;
+  }
 
   bool _isDeadMember(
     CodeNode node,
@@ -108,6 +182,8 @@ class DeadCodeCheck {
       ),
       ...graph.exportedApi,
       ...graph.unownedReferences,
+      ...?siblings?.roots(graph),
+      if (usedAnnotations.isNotEmpty) ..._annotationRoots(graph),
       ...graph.memberNodes.where(
         (m) =>
             m.isConsumerFile ||
@@ -127,10 +203,51 @@ class DeadCodeCheck {
     return reachable;
   }
 
+  /// A type annotation covers all members. An annotation on one member
+  /// also keeps its declaring type, but doesn't expose sibling members.
+  Iterable<CodeNode> _annotationRoots(CodeGraph graph) sync* {
+    final annotated = graph.nodes.where((n) => _isAnnotated(n.element)).toSet();
+    yield* annotated;
+    // Constructors and enum constants are represented by their enclosing
+    // type in the graph. Keep that type without exposing unrelated members.
+    for (final node in graph.nodes) {
+      final type = node.element;
+      if (type is! InterfaceElement) continue;
+      if (type.constructors.any(_isAnnotated) ||
+          (type is EnumElement && type.constants.any(_isAnnotated))) {
+        yield node;
+      }
+    }
+    for (final member in graph.memberNodes) {
+      final owner = member.owner;
+      if (annotated.contains(owner)) {
+        yield member;
+      } else if (_isAnnotated(member.element)) {
+        yield member;
+        if (owner != null) yield owner;
+      }
+    }
+  }
+
+  /// Match the resolved name so import prefixes and named constructors
+  /// don't affect how a configured annotation is recognised.
+  bool _isAnnotated(Element element) {
+    for (final annotation in element.metadata.annotations) {
+      final name = switch (annotation.element) {
+        ConstructorElement(:final enclosingElement) => enclosingElement.name,
+        GetterElement(:final name) => name,
+        _ => null,
+      };
+      if (usedAnnotations.contains(name)) return true;
+    }
+    return false;
+  }
+
   /// True when the VM or native code uses [node] without a Dart reference:
   /// it, or the type that declares it, carries `@pragma('vm:entry-point')`,
   /// or it is a field of a native `Struct` or `Union`.
   bool _isUsedFromOutsideDart(CodeNode node) {
+    if (isEntry?.call(node.relativePath) ?? false) return true;
     final owner = node.owner;
     if (_hasEntryPointPragma(node.element)) return true;
     if (owner == null) return false;
