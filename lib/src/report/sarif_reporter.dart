@@ -57,7 +57,7 @@ class SarifReporter {
     'id': kind.id,
     'name': kind.name,
     'shortDescription': {'text': _ruleDescriptions[kind]!},
-    'defaultConfiguration': {'level': _sarifLevel(_ruleSeverities[kind]!)},
+    'defaultConfiguration': {'level': _sarifLevel(_ruleSeverity(kind))},
   };
 
   Map<String, Object?> _result(Finding finding) => {
@@ -95,28 +95,17 @@ String _sarifLevel(Severity severity) {
 /// The `defaultConfiguration.level` advertised for each rule, taken from the
 /// severity its check emits. Findings still carry their own level; this only
 /// seeds a consumer that has no per-result level.
-const _ruleSeverities = <CheckKind, Severity>{
-  CheckKind.deadCode: Severity.warning,
-  CheckKind.unparseablePubspec: Severity.error,
-  CheckKind.unusedDependency: Severity.warning,
-  CheckKind.unusedDevDependency: Severity.warning,
-  CheckKind.testOnlyDependency: Severity.warning,
-  CheckKind.missingDependency: Severity.error,
-  CheckKind.misplacedDependency: Severity.warning,
-  CheckKind.circularImport: Severity.warning,
-  CheckKind.duplicateCode: Severity.warning,
-  // A function over the complexity threshold is a warning (an error once it
-  // reaches twice the threshold); the catalogue advertises the lower default.
-  CheckKind.highComplexity: Severity.warning,
-  CheckKind.projectHealth: Severity.info,
-  CheckKind.unusedIgnore: Severity.info,
-  CheckKind.unresolvedSource: Severity.warning,
+Severity _ruleSeverity(CheckKind kind) => switch (kind) {
+  CheckKind.unparseablePubspec || CheckKind.missingDependency => Severity.error,
+  CheckKind.projectHealth || CheckKind.unusedIgnore => Severity.info,
+  _ => Severity.warning,
 };
 
 /// A one-line `shortDescription` for each rule in the driver catalogue.
 const _ruleDescriptions = <CheckKind, String>{
   CheckKind.deadCode: 'A symbol or member unreachable from any entrypoint.',
   CheckKind.unparseablePubspec: 'A pubspec.yaml file could not be parsed.',
+  CheckKind.unusedFile: 'A file with no reachable declarations.',
   CheckKind.unusedDependency:
       'A dependency declared in pubspec.yaml that is never imported.',
   CheckKind.unusedDevDependency: 'A dev dependency with no detected use.',

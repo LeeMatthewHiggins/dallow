@@ -105,6 +105,7 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 | --- | --- | --- |
 | `dead-code` | A symbol no entrypoint reaches | Verify usage before removal |
 | `unparseable-pubspec` | Invalid package manifest | Fix the reported `pubspec.yaml` and rerun the skipped package |
+| `unused-file` | A file with no reachable declarations | Check imports and entrypoints before removing it |
 | `unused-dependency` | Declared in `pubspec.yaml` with no detected import | Check for tools, assets and conditional imports before removal |
 | `unused-dev-dependency` | A dev dependency with no detected use | Check for builders, lints and CLI tools before removal |
 | `test-only-dependency` | A regular dependency used only outside `lib/`, `bin/`, `hook/` and `web/` | Check for runtime uses before moving to `dev_dependencies` |

@@ -2,6 +2,7 @@
 enum CheckKind {
   deadCode('dead-code'),
   unparseablePubspec('unparseable-pubspec'),
+  unusedFile('unused-file'),
   unusedDependency('unused-dependency'),
   unusedDevDependency('unused-dev-dependency'),
   testOnlyDependency('test-only-dependency'),
@@ -97,6 +98,7 @@ class Finding {
     this.health,
     this.weight = 1,
     this.duplicateTokens,
+    this.groupedSymbols = 0,
   }) : assert(
          health == null || kind == CheckKind.projectHealth,
          'Only project-health findings carry a score.',
@@ -132,6 +134,9 @@ class Finding {
   /// Length of a repeated block, counted once per reported group.
   final int? duplicateTokens;
 
+  /// Top-level declarations represented by an unused-file finding.
+  final int groupedSymbols;
+
   /// Returns a copy of this finding attributed to [package].
   Finding withPackage(String package) => _copy(package: package);
 
@@ -149,6 +154,7 @@ class Finding {
     health: health,
     weight: weight,
     duplicateTokens: duplicateTokens,
+    groupedSymbols: groupedSymbols,
   );
 
   Map<String, Object?> toJson() => {

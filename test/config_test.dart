@@ -172,12 +172,13 @@ overrides:
   - files: [other.dart, logic.dart]
     rules: {dead-code: info}
   - files: [lib/src/legacy/**]
-    rules: {dead-code: off}
+    rules: {unused-file: off}
 '''),
     );
     final dead = findings.where((f) => f.kind == CheckKind.deadCode);
     expect(dead.single.symbol, '_unused');
     expect(dead.single.severity, Severity.info);
+    expect(findings.map((f) => f.kind), isNot(contains(CheckKind.unusedFile)));
     expect(
       findings.map((f) => f.kind),
       isNot(contains(CheckKind.highComplexity)),
@@ -232,7 +233,10 @@ overrides:
     });
 
     test('drops findings located in an excluded path', () {
-      expect(findings.map((f) => f.symbol), isNot(contains('_legacyDead')));
+      expect(
+        findings.map((f) => f.file),
+        isNot(contains('lib/src/legacy/old.dart')),
+      );
     });
 
     test('never reports an ignored dependency', () {
@@ -249,7 +253,10 @@ overrides:
         config: DallowConfig.defaults,
       );
 
-      expect(plain.map((f) => f.symbol), contains('_legacyDead'));
+      expect(
+        plain.singleWhere((f) => f.kind == CheckKind.unusedFile).file,
+        'lib/src/legacy/old.dart',
+      );
       expect(plain.map((f) => f.symbol), contains('meta'));
       expect(
         plain.singleWhere((f) => f.symbol == '_unused').severity,

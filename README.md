@@ -405,6 +405,13 @@ the public API and from code outside `lib/`, including `bin/`, `test/` and
 `example/`. Unreachable private declarations and `lib/src/` internals are
 candidates for removal. A field that is only written can still be unused.
 
+If a file has no reachable declarations, dallow reports one `unused-file`
+warning at the first declaration. A file with any live declaration keeps
+individual `dead-code` findings. Callers may still need a library with
+exports, unnamed extensions or a live `part`. Those libraries keep
+individual findings, as do libraries with parts the analyzer skipped.
+Configure `unused-file` and `dead-code` separately under `rules`.
+
 The check accounts for exports, inherited public members, overrides,
 operators, `call()`, object-pattern getters, conditional imports and
 exports, unnamed extensions and references from generated code. It also
@@ -434,6 +441,7 @@ Use these IDs in `rules`, inline comments and scripts.
 | --- | --- | --- |
 | `dead-code` | Warning | An unreachable declaration or member |
 | `unparseable-pubspec` | Error | Invalid `pubspec.yaml`, including invalid UTF-8. dallow skips this package and continues with the others |
+| `unused-file` | Warning | No declaration in the file is reachable |
 | `unused-dependency` | Warning | A regular dependency with no detected use |
 | `unused-dev-dependency` | Warning | A dev dependency with no detected use |
 | `test-only-dependency` | Warning | A regular dependency used only outside `lib/`, `bin/`, `hook/` and `web/` |
@@ -485,7 +493,8 @@ is **95/100 (A)**. The `complexity` command applies only the first penalty, so
 it would report **96/100 (A)**.
 
 The health message also shows the total size of reported duplicate blocks
-(counting each group once), the number of dead symbols and the highest
+(counting each group once), the number of dead symbols
+(including top-level declarations grouped by file) and the highest
 measured complexity, even when a penalty rounds to zero. The peak includes
 suppressed functions. JSON exposes these counts and both penalties under
 `inputs` on the `project-health` finding. Both outputs omit counts for

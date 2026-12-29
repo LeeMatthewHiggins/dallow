@@ -231,6 +231,17 @@ projects:
   });
 
   group('RunReport.projectPage', () {
+    test('lists unused files and counts them as dead code', () {
+      final run = runOf([
+        finding(CheckKind.unusedFile, 'unused', file: 'lib/src/a.dart'),
+      ]);
+      expect(report.projectPage(run), contains('## Unused files (1)'));
+      expect(
+        report.summaryPage([run]),
+        contains('| Sample | 1 | 0 | 0 | 0 | 0 |'),
+      );
+    });
+
     test('lists dead code with its package-qualified location', () {
       final page = report.projectPage(
         runOf([

@@ -30,7 +30,7 @@ dallow and analyzer versions in the binary.
 | Command | What it checks |
 | --- | --- |
 | `analyze` | All five checks and the overall health score |
-| `dead-code` | Unreachable symbols and members |
+| `dead-code` | Unreachable symbols, members and whole files |
 | `deps` | Unused, missing or misplaced dependencies |
 | `circular` | Import and export cycles |
 | `duplication` | Repeated token blocks |
@@ -88,6 +88,9 @@ The first command prints a JSON object with a `summary` and a `findings`
 array. Each finding has `kind`, `severity` and `message`, plus `file`, `line`
 and `symbol` when available. Recursive runs add `package`. A `project-health`
 finding includes a numeric `score` and a string `grade`.
+The dead-code check groups unreachable declarations in a wholly unused
+file into one `unused-file` warning. Configure this kind separately under
+`rules`.
 
 The second command exits `1` for warnings or errors. Reports go to stdout
 and diagnostics to stderr. Only `--badge` and `--write-baseline` write files.

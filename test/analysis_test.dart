@@ -631,12 +631,12 @@ void main() {
         final health = findings.singleWhere(
           (f) => f.kind == CheckKind.projectHealth,
         );
-        // 18 weighted findings across 35 declared functions is 51 per hundred,
-        // which hits the findings cap of 40.
+        // Each unreachable cycle file now contributes one unused-file warning.
+        // 16 weighted findings per 35 declared functions still hit the cap.
         expect(health.message, contains('Project health score: 60/100'));
         expect(health.message, contains('35 function(s) analysed'));
         expect(health.message, contains('complexity penalty 0'));
-        expect(health.message, contains('findings penalty 40 from 18.0'));
+        expect(health.message, contains('findings penalty 40 from 16.0'));
       },
     );
   });

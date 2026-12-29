@@ -119,7 +119,11 @@ class ComplexityResult {
             ),
       deadSymbols: !measuredDeadCode
           ? null
-          : otherFindings.where((f) => f.kind == CheckKind.deadCode).length,
+          : otherFindings.fold<int>(
+              0,
+              (sum, f) =>
+                  sum + (f.kind == CheckKind.deadCode ? 1 : f.groupedSymbols),
+            ),
       peakComplexity: functions.fold<int>(
         0,
         (peak, f) => math.max(peak, f.complexity),

@@ -49,8 +49,7 @@ class DeadCodeCheck {
     final reachable = _reachableFrom(graph, participants, surface);
 
     return [
-      for (final node in graph.nodes)
-        if (_isDeadTopLevel(node, reachable)) _topLevelFinding(node),
+      ..._topLevelFindings(graph, reachable),
       for (final node in graph.memberNodes)
         if (!participants.contains(node) &&
             _isDeadMember(node, graph, reachable, surface))
@@ -60,6 +59,71 @@ class DeadCodeCheck {
 
   bool _isDeadTopLevel(CodeNode node, Set<CodeNode> reachable) =>
       !reachable.contains(node) && (node.isPrivate || node.isUnderLibSrc);
+
+  /// Only group findings if the file contributes no live declarations.
+  /// A barrel or an unnamed extension can be used without referring to
+  /// any named declaration in the file itself.
+  Iterable<Finding> _topLevelFindings(
+    CodeGraph graph,
+    Set<CodeNode> reachable,
+  ) sync* {
+    final live = <String>{};
+    final dead = <String, List<CodeNode>>{};
+    for (final node in graph.nodes) {
+      if (_isDeadTopLevel(node, reachable)) {
+        (dead[node.relativePath] ??= []).add(node);
+      } else {
+        live.add(node.absolutePath);
+        // A reachable part needs the defining file that declares it.
+        final definingFile =
+            node.element.library?.firstFragment.source.fullName;
+        if (definingFile != null) live.add(definingFile);
+      }
+    }
+    for (final MapEntry(key: path, value: nodes) in dead.entries) {
+      if (live.contains(nodes.first.absolutePath) ||
+          _hasImplicitUses(nodes.first, graph)) {
+        yield* nodes.map(_topLevelFinding);
+      } else {
+        yield Finding(
+          kind: CheckKind.unusedFile,
+          groupedSymbols: nodes.length,
+          severity: Severity.warning,
+          message:
+              'No declaration in this file is reachable from an entrypoint.',
+          file: path,
+          line: nodes.map((n) => n.line).reduce((a, b) => a < b ? a : b),
+        );
+      }
+    }
+  }
+
+  bool _hasImplicitUses(CodeNode node, CodeGraph graph) {
+    final library = node.element.library;
+    if (library == null) return true;
+    if (library.firstFragment.source.fullName == node.absolutePath &&
+        (library.exportedLibraries.isNotEmpty ||
+            _hasSkippedPart(library, graph))) {
+      return true;
+    }
+    return library.extensions.any(
+      (e) =>
+          e.name == null &&
+          e.firstFragment.libraryFragment.source.fullName == node.absolutePath,
+    );
+  }
+
+  // An analyzer exclusion can omit a part from the graph even though its
+  // declarations are still visible through the library's public API.
+  bool _hasSkippedPart(LibraryElement library, CodeGraph graph) {
+    for (final fragment in library.fragments) {
+      for (final part in fragment.partIncludes) {
+        final path = part.includedFragment?.source.fullName;
+        if (path == null || !graph.imports.containsKey(path)) return true;
+      }
+    }
+    return false;
+  }
 
   bool _isDeadMember(
     CodeNode node,

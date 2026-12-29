@@ -1,6 +1,6 @@
 # How dallow compares with fallow
 
-This page compares dallow 0.5.0 for Dart and Flutter with
+This page compares the development version of dallow for Dart and Flutter with
 [fallow](https://github.com/fallow-rs/fallow) 3.45.0 for TypeScript and
 JavaScript. The fallow comparison uses its README and
 [documentation](https://fallow.tools/docs/) for that release.
@@ -12,7 +12,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 
 | Area | Parity | Biggest gap |
 | --- | --- | --- |
-| Dead code | Partial | No unused-file kind, no per-kind filters |
+| Dead code | Partial | No per-kind CLI filters |
 | Generated code and entrypoints | Partial | Configurable annotations, no framework plugins |
 | Dependency hygiene | Partial | No check for unlisted binaries |
 | Circular imports | Partial | No package-level cycles in a workspace |
@@ -49,11 +49,11 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | --- | --- | --- |
 | `unused-export`, `unused-type` | `dead-code` for unreachable top-level symbols | Yes |
 | `unused-class-member`, `unused-enum-member` | `dead-code` for class members, no per-value enum tracking | Partial |
-| `unused-file` | A dead file shows up as one finding per symbol | No |
+| `unused-file` | One `unused-file` finding for a wholly unreachable file | Yes |
 | `unresolved-import` | `unresolved-source`, or exit `78` | Yes |
 | `duplicate-export` | None | No |
 | `private-type-leak`, `deprecated-export-in-use` (opt-in) | None | No |
-| Per-kind filter flags (`--unused-files`, `--unused-exports`) | Every dead symbol shares one kind | No |
+| Per-kind filter flags (`--unused-files`, `--unused-exports`) | Separate `unused-file` and `dead-code` rules in configuration | Partial |
 | `--include-entry-exports`, `publicPackages` | Public API is always treated as an entrypoint | No |
 | `--production` mode | `test/` and `example/` are always entrypoints | No |
 | Component, store, server-action and Svelte findings | Not applicable to Dart | — |
@@ -247,8 +247,6 @@ Ordered by how much each closes the gap for a typical Dart or Flutter team.
 1. **Configuration depth.** An `init` command that writes a starter `dallow.yaml`.
 2. **Framework support.** Presets for common routing and injection annotations.
 3. **Duplication gates.** `--min-lines` and a `--threshold` percentage gate.
-4. **An `unused-file` kind** so a dead
-   file is one finding instead of many.
 5. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
    unused private top-level symbols, with `--dry-run` for review.
 6. **Architecture boundaries** with layered and feature-first presets.

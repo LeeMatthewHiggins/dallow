@@ -1,3 +1,6 @@
+// One exported constant keeps this a mixed file for the per-symbol tests.
+const liveInMixed = 1;
+
 String deadFunction() => 'nobody calls me';
 
 extension type DeadId(int value) {}
