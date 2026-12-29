@@ -17,7 +17,7 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | Dependency hygiene | Partial | No check for unlisted binaries |
 | Circular imports | Partial | No package-level cycles in a workspace |
 | Duplication | Partial | One normalisation mode, no percentage gate |
-| Configuration file | Partial | No `extends`, no per-path overrides, no `init` |
+| Configuration file | Partial | No `extends` or `init` |
 | Complexity and health | Partial | No cognitive complexity, churn analysis or minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
@@ -202,8 +202,8 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 | `duplicates.minTokens`, `duplicates.ignore`, `duplicates.ignoreDefaults` | `duplication.min-block-size`, `duplication.exclude`, `duplication.include-tests` | Yes |
 | `health.maxCyclomatic` | `complexity.max-complexity` | Yes |
 | Unknown keys are a hard error | Unknown keys exit `64` | Yes |
-| `entry`, `dynamicallyLoaded` | Inferred entrypoints and `vm:entry-point` only | No |
-| `overrides[] {files, rules}` | None | No |
+| `entry`, `dynamicallyLoaded` | `entry` globs alongside inferred entrypoints | Yes |
+| `overrides[] {files, rules}` | `overrides` with ordered per-file rules | Yes |
 | `extends` | None | No |
 | `ignoreExports`, `ignoreFindings` | `dallow-ignore` comments and baselines only | No |
 | `FALLOW_*` environment variables | None | No |
@@ -245,8 +245,7 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 
 Ordered by how much each closes the gap for a typical Dart or Flutter team.
 
-1. **Configuration depth.** Per-path `overrides`, declared `entry` points,
-   and an `init` command that writes a starter `dallow.yaml`.
+1. **Configuration depth.** An `init` command that writes a starter `dallow.yaml`.
 2. **Annotation-driven entrypoints.** Generated code and
    `@pragma('vm:entry-point')` are handled. A configurable list of
    annotations that mark a symbol as used would cover the remaining

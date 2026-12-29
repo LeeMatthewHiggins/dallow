@@ -64,7 +64,9 @@ available packages. If no selected member changed, `--changed-workspaces`
 exits `0`. A baseline written after a scan covers only the selected members.
 
 A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
-`rules`, ignored dependencies and thresholds. Flags take precedence.
+`rules`, ignored dependencies and thresholds. Use `entry` globs for files
+called externally. In `overrides`, each item pairs `files` globs with
+`rules`. The last match for each kind wins. Flags take precedence.
 Use `// dallow-ignore: <kind>` on a finding's line or the line above it
 to suppress that kind. A bare `// dallow-ignore` suppresses all kinds.
 Use `// dallow-ignore-file: circular-import` anywhere in the reported file

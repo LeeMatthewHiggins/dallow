@@ -19,6 +19,23 @@ void main() {
       expect(config.duplicationIncludesTests, isFalse);
     });
 
+    test('existing lists can have all their entries commented out', () {
+      final config = DallowConfig.parse('''
+exclude:
+  # - lib/legacy/**
+generated:
+  patterns:
+dependencies:
+  ignore:
+duplication:
+  exclude:
+''');
+      expect(config.exclude, isEmpty);
+      expect(config.generatedPatterns, isEmpty);
+      expect(config.ignoredDependencies, isEmpty);
+      expect(config.duplicationExclude, isEmpty);
+    });
+
     test('reads every documented key', () {
       final config = DallowConfig.parse('''
 exclude:
@@ -101,6 +118,7 @@ complexity:
 
     test('rejects a value of the wrong type', () {
       rejects('exclude: lib/**', 'must be a list of strings');
+      rejects('exclude: ["  "]', 'non-empty values');
       rejects('generated:\n  report: maybe', 'must be true or false');
     });
 
@@ -108,9 +126,62 @@ complexity:
       rejects('exclude:\n  - "lib/{a"', 'invalid glob');
     });
 
+    test('rejects invalid entrypoint and override settings', () {
+      rejects('entry: lib/**', 'list of strings');
+      rejects('entry: null', 'list of strings');
+      rejects('entry: ["lib/{a"]', 'invalid glob');
+      rejects('overrides: {}', 'must be a list');
+      rejects('overrides: [true]', 'overrides[0]');
+      rejects('overrides: [{file: [lib/**]}]', "key 'file'");
+      rejects('overrides: [{files: []}]', 'non-empty');
+      rejects('overrides: [{files: ["{"]}]', 'invalid glob');
+      rejects('overrides: [{rules: {typo: off}}]', "key 'typo'");
+      rejects('overrides: [{rules: {dead-code: null}}]', 'rule level');
+    });
+
     test('rejects malformed YAML', () {
       rejects('exclude: [', 'is not valid YAML');
     });
+  });
+
+  test(
+    'a declared entry keeps its symbols and transitive references',
+    () async {
+      final fixture = p.absolute('test', 'fixtures', 'entry');
+      final before = await analyze(fixture, checks: {Check.deadCode});
+      expect(before.any((f) => f.file == 'lib/src/hooks.dart'), isTrue);
+
+      final after = await analyze(
+        fixture,
+        checks: {Check.deadCode},
+        config: DallowConfig.parse('entry: [lib/src/hooks.dart]'),
+      );
+      expect(after.single.symbol, 'unrelated');
+    },
+  );
+
+  test('the last matching override for each kind wins', () async {
+    final findings = await analyze(
+      configured,
+      maxComplexity: 2,
+      config: DallowConfig.parse('''
+rules: {dead-code: off, high-complexity: error}
+overrides:
+  - files: [lib/src/**]
+    rules: {dead-code: warning, high-complexity: off}
+  - files: [other.dart, logic.dart]
+    rules: {dead-code: info}
+  - files: [lib/src/legacy/**]
+    rules: {dead-code: off}
+'''),
+    );
+    final dead = findings.where((f) => f.kind == CheckKind.deadCode);
+    expect(dead.single.symbol, '_unused');
+    expect(dead.single.severity, Severity.info);
+    expect(
+      findings.map((f) => f.kind),
+      isNot(contains(CheckKind.highComplexity)),
+    );
   });
 
   group('DallowConfig.forPackage', () {

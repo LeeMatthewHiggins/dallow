@@ -181,6 +181,10 @@ exclude:
 fail-on: warning
 rules:
   circular-import: off      # error | warning | info | off, per finding kind
+entry: [lib/src/hooks/**]
+overrides:
+  - files: [lib/src/experimental/**]
+    rules: {dead-code: info}
 dependencies:
   ignore: [build_runner]
 duplication:
@@ -189,6 +193,9 @@ duplication:
 complexity:
   max-complexity: 15
 ```
+
+Use `entry` for files called externally. Their symbols and dependencies stay
+reachable. For each finding kind, the last matching rule in `overrides` wins.
 
 Generated code (`*.g.dart`, `*.freezed.dart`, `gen-l10n` output, files with a
 generated-code banner) and duplication in test directories are left out by

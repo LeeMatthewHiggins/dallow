@@ -60,6 +60,12 @@ class SourceScope {
     : _root = root,
       _reportGenerated = config.reportGenerated,
       _excluded = _PathMatcher(config.exclude),
+      _entry = _PathMatcher(config.entry),
+      _rules = config.rules,
+      _overrides = [
+        for (final item in config.overrides.reversed)
+          (_PathMatcher(item.files), item.rules),
+      ],
       _duplicationExcluded = _PathMatcher([
         ...config.duplicationExclude,
         if (!config.duplicationIncludesTests) ..._Tests.directories,
@@ -73,10 +79,28 @@ class SourceScope {
   final String _root;
   final bool _reportGenerated;
   final _PathMatcher _excluded;
+  final _PathMatcher _entry;
+  final Map<CheckKind, RuleLevel> _rules;
+  final List<(_PathMatcher, Map<CheckKind, RuleLevel>)> _overrides;
   final _PathMatcher _duplicationExcluded;
   final _PathMatcher _generatedByName;
   final LocalizationOutput _localizations;
   final Map<String, bool> _generatedCache = {};
+
+  /// Whether the file is a declared entrypoint.
+  bool isEntry(String relativePath) => _entry.matches(relativePath);
+
+  /// The last matching rule for this kind, or its package-wide level.
+  RuleLevel? levelFor(Finding finding) {
+    final file = finding.file;
+    if (file != null) {
+      for (final (matcher, rules) in _overrides) {
+        final level = rules[finding.kind];
+        if (level != null && matcher.matches(file)) return level;
+      }
+    }
+    return _rules[finding.kind];
+  }
 
   /// Whether the file at [relativePath] (relative to the package root) is
   /// generated code.
@@ -147,6 +171,7 @@ class _PathMatcher {
   ];
 
   bool matches(String relativePath) {
+    if (_byName.isEmpty && _byPath.isEmpty) return false;
     final posixPath = p.split(p.normalize(relativePath)).join(_separator);
     final name = p.posix.basename(posixPath);
     return _byName.any((glob) => glob.matches(name)) ||

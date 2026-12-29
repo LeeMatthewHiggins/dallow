@@ -121,14 +121,14 @@ Future<List<Finding>> analyze(
   // be scored reliably, but should not prevent analysis of its siblings.
   final dependencies = run.dependencyFindings();
   if (dependencies.any((f) => f.kind == CheckKind.unparseablePubspec)) {
-    return _applyRules(dependencies, settings.rules).toList();
+    return _applyRules(dependencies, run.scope).toList();
   }
   final findings = [
     ...await run.graphFindings(),
     ...dependencies,
     ...run.duplicationFindings(),
   ];
-  return run.finish(_applyRules(findings, settings.rules).toList(), ignores);
+  return run.finish(_applyRules(findings, run.scope).toList(), ignores);
 }
 
 /// One package's analysis: the requested checks, run under resolved settings.
@@ -192,7 +192,9 @@ class _AnalysisRun {
     return [
       ...graph.resolutionProblems.map(_unresolvedFinding),
       if (checks.contains(Check.deadCode))
-        ...const DeadCodeCheck().run(graph).where(scope.reportsFinding),
+        ...DeadCodeCheck(
+          isEntry: scope.isEntry,
+        ).run(graph).where(scope.reportsFinding),
       if (checks.contains(Check.circularImports))
         ...const CircularImportCheck()
             .run(graph, maxCycleSize: settings.maxCycleSize)
@@ -239,7 +241,7 @@ class _AnalysisRun {
     );
     return [
       ...findings,
-      ..._applyRules([health], settings.rules),
+      ..._applyRules([health], scope),
     ];
   }
 
@@ -250,15 +252,15 @@ class _AnalysisRun {
   };
 }
 
-/// Applies the configured per-kind [rules]: a finding whose kind is switched
+/// Applies package and per-file rules. A finding whose kind is switched
 /// off is dropped, one with a severity override is reported at that severity,
 /// and every other finding passes through unchanged.
 Iterable<Finding> _applyRules(
   Iterable<Finding> findings,
-  Map<CheckKind, RuleLevel> rules,
+  SourceScope scope,
 ) sync* {
   for (final finding in findings) {
-    final level = rules[finding.kind];
+    final level = scope.levelFor(finding);
     if (level == null) {
       yield finding;
       continue;
