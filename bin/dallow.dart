@@ -224,7 +224,10 @@ abstract class _CheckCommand extends Command<int> {
     final gated = await _applyGate(findings, root);
     // Validate gate inputs before writing, but keep the whole-package score
     // even when a baseline hides the project-health finding.
-    if (badgeFile != null) _writeBadge(badgeFile, findings);
+    if (badgeFile != null &&
+        !findings.any((f) => f.kind == CheckKind.unparseablePubspec)) {
+      _writeBadge(badgeFile, findings);
+    }
     final format = ReportFormat.values.byName(argResults!['format'] as String);
     stdout.writeln(Reporter(format).render(gated));
     return exitCodeFor(gated, failOn: _failOn(rootConfig));

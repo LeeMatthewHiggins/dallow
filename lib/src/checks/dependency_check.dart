@@ -1,10 +1,13 @@
 import 'dart:io';
 
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:checked_yaml/checked_yaml.dart';
 import 'package:dallow/src/finding.dart';
 import 'package:dallow/src/util/dart_files.dart';
+import 'package:dallow/src/util/pubspec.dart';
 import 'package:path/path.dart' as p;
 import 'package:pubspec_parse/pubspec_parse.dart';
+import 'package:yaml/yaml.dart';
 
 /// Packages that are legitimately depended on without ever appearing in an
 /// `import`/`export` directive (build tooling, lint rule sets, asset-only
@@ -49,7 +52,22 @@ class DependencyCheck {
     final pubspecFile = File(p.join(rootPath, 'pubspec.yaml'));
     if (!pubspecFile.existsSync()) return const [];
 
-    final pubspec = Pubspec.parse(pubspecFile.readAsStringSync());
+    final Pubspec pubspec;
+    try {
+      pubspec = readPubspec(pubspecFile);
+    } on ParsedYamlException catch (error) {
+      final cause = error.innerError;
+      final span = cause is YamlException ? cause.span : error.yamlNode?.span;
+      return [
+        Finding(
+          kind: CheckKind.unparseablePubspec,
+          severity: Severity.error,
+          message: 'Could not parse pubspec.yaml: ${error.message}',
+          file: 'pubspec.yaml',
+          line: span == null ? null : span.start.line + 1,
+        ),
+      ];
+    }
     final selfName = pubspec.name;
     final dependencies = pubspec.dependencies.keys.toSet();
     final devDependencies = pubspec.devDependencies.keys.toSet();

@@ -95,6 +95,7 @@ command exits `64` if you pass `--recursive` or `--write-baseline`, disable
 | Kind | Meaning | Action |
 | --- | --- | --- |
 | `dead-code` | A symbol no entrypoint reaches | Verify usage before removal |
+| `unparseable-pubspec` | Invalid package manifest | Fix the reported `pubspec.yaml` and rerun the skipped package |
 | `unused-dependency` | Declared in `pubspec.yaml` with no detected import | Check for tools, assets and conditional imports before removal |
 | `missing-dependency` | Imported, not declared | Add it to `pubspec.yaml` |
 | `misplaced-dependency` | A dev-dependency imported from `lib/` | Move it to `dependencies` |

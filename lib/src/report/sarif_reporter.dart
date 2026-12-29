@@ -100,6 +100,7 @@ String _sarifLevel(Severity severity) {
 /// seeds a consumer that has no per-result level.
 const _ruleSeverities = <CheckKind, Severity>{
   CheckKind.deadCode: Severity.warning,
+  CheckKind.unparseablePubspec: Severity.error,
   CheckKind.unusedDependency: Severity.warning,
   CheckKind.missingDependency: Severity.error,
   CheckKind.misplacedDependency: Severity.warning,
@@ -116,6 +117,7 @@ const _ruleSeverities = <CheckKind, Severity>{
 /// A one-line `shortDescription` for each rule in the driver catalogue.
 const _ruleDescriptions = <CheckKind, String>{
   CheckKind.deadCode: 'A symbol or member unreachable from any entrypoint.',
+  CheckKind.unparseablePubspec: 'A pubspec.yaml file could not be parsed.',
   CheckKind.unusedDependency:
       'A dependency declared in pubspec.yaml that is never imported.',
   CheckKind.missingDependency:

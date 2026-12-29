@@ -1,6 +1,7 @@
 /// The category of analysis that produced a [Finding].
 enum CheckKind {
   deadCode('dead-code'),
+  unparseablePubspec('unparseable-pubspec'),
   unusedDependency('unused-dependency'),
   missingDependency('missing-dependency'),
   misplacedDependency('misplaced-dependency'),
