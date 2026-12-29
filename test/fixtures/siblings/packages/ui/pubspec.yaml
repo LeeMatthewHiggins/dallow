@@ -1,0 +1,6 @@
+name: sibling_ui
+resolution: workspace
+environment:
+  sdk: ^3.11.0
+dependencies:
+  sibling_core: any

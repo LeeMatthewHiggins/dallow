@@ -1,10 +1,15 @@
 /// The category of analysis that produced a [Finding].
 enum CheckKind {
   deadCode('dead-code'),
+  unparseablePubspec('unparseable-pubspec'),
+  unusedFile('unused-file'),
   unusedDependency('unused-dependency'),
+  unusedDevDependency('unused-dev-dependency'),
+  testOnlyDependency('test-only-dependency'),
   missingDependency('missing-dependency'),
   misplacedDependency('misplaced-dependency'),
   circularImport('circular-import'),
+  boundaryViolation('boundary-violation'),
   duplicateCode('duplicate-code'),
   highComplexity('high-complexity'),
   projectHealth('project-health'),
@@ -94,6 +99,7 @@ class Finding {
     this.health,
     this.weight = 1,
     this.duplicateTokens,
+    this.groupedFindings = const [],
   }) : assert(
          health == null || kind == CheckKind.projectHealth,
          'Only project-health findings carry a score.',
@@ -129,6 +135,11 @@ class Finding {
   /// Length of a repeated block, counted once per reported group.
   final int? duplicateTokens;
 
+  /// Top-level declarations represented by an unused-file finding.
+  final List<Finding> groupedFindings;
+
+  int get groupedSymbols => groupedFindings.length;
+
   /// Returns a copy of this finding attributed to [package].
   Finding withPackage(String package) => _copy(package: package);
 
@@ -146,6 +157,7 @@ class Finding {
     health: health,
     weight: weight,
     duplicateTokens: duplicateTokens,
+    groupedFindings: groupedFindings,
   );
 
   Map<String, Object?> toJson() => {

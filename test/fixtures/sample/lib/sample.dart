@@ -7,6 +7,7 @@ import 'src/members.dart';
 import 'src/platform_stub.dart' if (dart.library.io) 'src/platform_io.dart';
 import 'src/used.dart';
 
+export 'src/dead.dart' show liveInMixed;
 export 'src/exported.dart';
 
 typedef Handler = void Function(TypedefThing thing);

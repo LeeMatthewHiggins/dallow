@@ -1,0 +1,71 @@
+name: Dallow
+description: Check Dart and Flutter projects for unused code, dependency issues, cycles, duplication and complexity.
+inputs:
+  command:
+    description: Dallow check to run
+    default: analyze
+  path:
+    description: Package or workspace directory relative to the checkout
+    default: '.'
+  format:
+    description: Report format accepted by Dallow
+    default: console
+  fail-on:
+    description: Minimum severity that fails the job, or never
+    default: warning
+  changed-since:
+    description: Git ref to compare against, auto for the PR base, or an empty string for a full scan
+    default: auto
+  recursive:
+    description: Scan member packages
+    default: 'false'
+  checkout:
+    description: Check out the repository with full history
+    default: 'true'
+  setup-dart:
+    description: Install stable Dart
+    default: 'true'
+  pub-get:
+    description: Resolve the project's dependencies with dart pub get
+    default: 'true'
+  upload-sarif:
+    description: Upload a SARIF report to GitHub code scanning when format is sarif
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      if: inputs.checkout == 'true'
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: dart-lang/setup-dart@v1
+      if: inputs.setup-dart == 'true'
+    - name: Install Dallow from this action revision
+      shell: bash
+      run: dart pub get --directory="$GITHUB_ACTION_PATH"
+    - name: Resolve project dependencies
+      if: inputs.pub-get == 'true'
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.path }}
+      run: dart pub get --directory="$GITHUB_WORKSPACE/$PROJECT"
+    - name: Run Dallow
+      id: scan
+      shell: bash
+      env:
+        CHECK: ${{ inputs.command }}
+        PROJECT: ${{ inputs.path }}
+        FORMAT: ${{ inputs.format }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        REF: ${{ inputs.changed-since }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        RECURSIVE: ${{ inputs.recursive }}
+        UPLOAD: ${{ inputs.upload-sarif }}
+      run: bash "$GITHUB_ACTION_PATH/tool/github_action.sh"
+    - name: Upload Dallow findings
+      if: always() && steps.scan.outputs.sarif != ''
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif }}
+        checkout_path: ${{ github.workspace }}

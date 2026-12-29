@@ -9,8 +9,10 @@ const minComplexityThreshold = 1;
 /// Default maximum cyclomatic complexity before a function is reported.
 const defaultMaxComplexity = 10;
 
-/// Reports function-like bodies whose cyclomatic complexity is over the
-/// configured threshold, and computes the aggregate project health score.
+/// Default maximum cognitive complexity before a function is reported.
+const defaultMaxCognitive = 15;
+
+/// Reports bodies exceeding either complexity limit and scores the package.
 class ComplexityCheck {
   const ComplexityCheck();
 
@@ -20,9 +22,11 @@ class ComplexityCheck {
   ComplexityResult run(
     CodeGraph graph, {
     int? maxComplexity,
+    int? maxCognitive,
     bool Function(String relativePath)? include,
   }) {
     final threshold = maxComplexity ?? defaultMaxComplexity;
+    final cognitiveLimit = maxCognitive ?? defaultMaxCognitive;
     final functions =
         graph.functions
             .where((f) => include == null || include(f.relativePath))
@@ -35,17 +39,24 @@ class ComplexityCheck {
 
     final findings = <Finding>[];
     for (final function in functions) {
-      if (function.complexity <= threshold) continue;
-      final severity = function.complexity >= threshold * 2
-          ? Severity.error
-          : Severity.warning;
+      final cyclomatic = function.complexity;
+      final cognitive = function.cognitiveComplexity;
+      final exceeded = [
+        if (cyclomatic > threshold) 'cyclomatic',
+        if (cognitive > cognitiveLimit) 'cognitive',
+      ];
+      if (exceeded.isEmpty) continue;
+      final severe =
+          cyclomatic >= threshold * 2 || cognitive >= cognitiveLimit * 2;
       findings.add(
         Finding(
           kind: CheckKind.highComplexity,
-          severity: severity,
+          severity: severe ? Severity.error : Severity.warning,
           message:
-              "Function '${function.symbol}' has cyclomatic complexity "
-              '${function.complexity}; maximum is $threshold.',
+              "Function '${function.symbol}' exceeds ${exceeded.join(' and ')} "
+              'complexity limits. It has cyclomatic complexity $cyclomatic '
+              '(maximum is $threshold), cognitive complexity $cognitive '
+              '(maximum is $cognitiveLimit).',
           file: function.relativePath,
           line: function.line,
           symbol: function.symbol,
@@ -95,14 +106,25 @@ class ComplexityResult {
     required this.maxComplexity,
     required this.functions,
     required this.findings,
+    this.ignoredLocations = const {},
   });
 
   final int maxComplexity;
   final List<FunctionComplexity> functions;
   final List<Finding> findings;
 
+  /// Ignore a suppressed body in the penalty while retaining the package size.
+  final Set<(String, int)> ignoredLocations;
+
   /// The declared functions, methods and constructors measured.
   int get declaredFunctionCount => functions.where((f) => !f.isClosure).length;
+
+  // Cognitive complexity affects the gate but never the existing score.
+  Iterable<FunctionComplexity> get _overLimit => functions.where(
+    (function) =>
+        function.complexity > maxComplexity &&
+        !ignoredLocations.contains((function.relativePath, function.line)),
+  );
 
   Finding healthFinding({
     required Iterable<Finding> otherFindings,
@@ -119,7 +141,11 @@ class ComplexityResult {
             ),
       deadSymbols: !measuredDeadCode
           ? null
-          : otherFindings.where((f) => f.kind == CheckKind.deadCode).length,
+          : otherFindings.fold<int>(
+              0,
+              (sum, f) =>
+                  sum + (f.kind == CheckKind.deadCode ? 1 : f.groupedSymbols),
+            ),
       peakComplexity: functions.fold<int>(
         0,
         (peak, f) => math.max(peak, f.complexity),
@@ -141,7 +167,7 @@ class ComplexityResult {
       message:
           'Project health score: ${health.score}/${ProjectHealth.maxScore} '
           '(grade ${health.grade}; $declaredFunctionCount function(s) '
-          'analysed, ${findings.length} over the complexity limit; '
+          'analysed, ${_overLimit.length} over the complexity limit; '
           'complexity penalty ${inputs.complexityPenalty}; findings penalty '
           '${inputs.findingsPenalty} from '
           '${weighted.toStringAsFixed(1)} weighted findings).'
@@ -160,10 +186,11 @@ class ComplexityResult {
   int get _denominator => math.max(1, declaredFunctionCount);
 
   int _complexityPenalty() {
-    final overLimit = findings.fold<int>(
+    final overLimit = _overLimit.fold<int>(
       0,
-      (sum, finding) =>
-          sum + (finding.severity == Severity.error ? _Health.errorWeight : 1),
+      (sum, function) =>
+          sum +
+          (function.complexity >= maxComplexity * 2 ? _Health.errorWeight : 1),
     );
     final percentOverLimit = overLimit * _Health.percent / _denominator;
     return math.min(

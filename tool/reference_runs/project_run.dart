@@ -46,7 +46,10 @@ class ProjectRun {
 
   /// The dependency findings of every kind.
   List<Finding> get dependencyFindings => [
+    ...of(CheckKind.unparseablePubspec),
     ...of(CheckKind.unusedDependency),
+    ...of(CheckKind.unusedDevDependency),
+    ...of(CheckKind.testOnlyDependency),
     ...of(CheckKind.missingDependency),
     ...of(CheckKind.misplacedDependency),
   ];

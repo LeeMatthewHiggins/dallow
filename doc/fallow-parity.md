@@ -1,6 +1,6 @@
 # How dallow compares with fallow
 
-This page compares dallow 0.5.0 for Dart and Flutter with
+This page compares the development version of dallow for Dart and Flutter with
 [fallow](https://github.com/fallow-rs/fallow) 3.45.0 for TypeScript and
 JavaScript. The fallow comparison uses its README and
 [documentation](https://fallow.tools/docs/) for that release.
@@ -12,20 +12,20 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 
 | Area | Parity | Biggest gap |
 | --- | --- | --- |
-| Dead code | Partial | No unused-file kind, no per-kind filters |
-| Generated code and entrypoints | Partial | Annotation-driven entrypoints beyond `vm:entry-point` |
-| Dependency hygiene | Partial | No unused dev-dependency or test-only checks |
+| Dead code | Partial | No per-kind CLI filters |
+| Generated code and entrypoints | Partial | Configurable annotations, no framework plugins |
+| Dependency hygiene | Partial | No check for unlisted binaries |
 | Circular imports | Partial | No package-level cycles in a workspace |
-| Duplication | Partial | One normalisation mode, no percentage gate |
-| Configuration file | Partial | No `extends`, no per-path overrides, no `init` |
-| Complexity and health | Partial | No cognitive complexity, churn analysis or minimum score gate |
+| Duplication | Partial | One normalisation mode, fixed minimum of two copies |
+| Configuration file | Partial | No `extends` |
+| Complexity and health | Partial | No minimum score gate |
 | PR gate | Partial | No regression gate, no staged or diff-file input |
 | Suppression | Partial | Line, file and range comments. No inventory command |
-| Output formats | Partial | No compact, Code Climate or PR-comment formats |
-| Monorepos | Partial | No workspace filter, per-package graphs only |
-| Auto-fix | No | |
-| Architecture boundaries | No | |
-| Editor, agent and CI integrations | Partial | Agent skill and SARIF reports available, no editor plugin or dedicated CI action |
+| Output formats | Partial | No compact or PR-comment formats |
+| Monorepos | Partial | Per-package graphs share resolved references for dead-code checks |
+| Auto-fix | Partial | Limited to simple dependencies and private declarations |
+| Architecture boundaries | Partial | Custom zones and two presets |
+| Editor, agent and CI integrations | Partial | No editor plugin |
 | Inspection commands | No | No `list`, `explain`, `trace` or `inspect` |
 
 ## Where dallow is ahead
@@ -49,11 +49,11 @@ capabilities are missing. **No** means the feature is unavailable in dallow.
 | --- | --- | --- |
 | `unused-export`, `unused-type` | `dead-code` for unreachable top-level symbols | Yes |
 | `unused-class-member`, `unused-enum-member` | `dead-code` for class members, no per-value enum tracking | Partial |
-| `unused-file` | A dead file shows up as one finding per symbol | No |
+| `unused-file` | One `unused-file` finding for a wholly unreachable file | Yes |
 | `unresolved-import` | `unresolved-source`, or exit `78` | Yes |
 | `duplicate-export` | None | No |
 | `private-type-leak`, `deprecated-export-in-use` (opt-in) | None | No |
-| Per-kind filter flags (`--unused-files`, `--unused-exports`) | Every dead symbol shares one kind | No |
+| Per-kind filter flags (`--unused-files`, `--unused-exports`) | Separate `unused-file` and `dead-code` rules in configuration | Partial |
 | `--include-entry-exports`, `publicPackages` | Public API is always treated as an entrypoint | No |
 | `--production` mode | `test/` and `example/` are always entrypoints | No |
 | Component, store, server-action and Svelte findings | Not applicable to Dart | — |
@@ -62,9 +62,8 @@ The Dart counterpart of fallow's framework plugins is awareness of generated
 code and of entrypoints declared by annotation. dallow leaves findings in
 generated files (`*.g.dart`, `*.freezed.dart`, `gen-l10n` output,
 banner-marked files, …) out of the report while still resolving them into the
-graph. It treats `@pragma('vm:entry-point')` as an entrypoint. It has no
-plugin mechanism to recognise other annotation-driven entrypoints such as
-routes or dependency-injection registrations before code generation.
+graph. It recognises `@pragma('vm:entry-point')` and names listed in
+`dead-code.used-annotations`, such as routes or injection registrations.
 
 ### Dependencies
 
@@ -73,8 +72,8 @@ routes or dependency-injection registrations before code generation.
 | `unused-dependency` | `unused-dependency` | Yes |
 | `unlisted-dependency` | `missing-dependency` | Yes |
 | `dev-dependency-in-production` | `misplaced-dependency` | Yes |
-| `unused-dev-dependency` | None | No |
-| `test-only-dependency` | None | No |
+| `unused-dev-dependency` | `unused-dev-dependency` | Yes |
+| `test-only-dependency` | `test-only-dependency` | Yes |
 | `unlisted-binary` | No check for `executables:` | No |
 | `ignoreDependencies` config | `dependencies.ignore` | Yes |
 | pnpm catalog and override rules, `type-only-dependency` | Not applicable to Dart | — |
@@ -90,7 +89,7 @@ that pin different constraints for the same dependency.
 | `re-export-cycle` | Import and export cycles share one finding kind | Partial |
 | `package-cycle` | None | No |
 | `circularDependencies.allow` | `--max-cycle-size` | Partial |
-| `boundary-violation`, zones, rules, four presets | None | No |
+| `boundary-violation`, zones, rules, four presets | [Custom zones and rules](../README.md#architecture-boundaries), `layered` and `feature-first` presets | Partial |
 | `fallow guard`, rule packs, `policy-violation` | None | No |
 
 ### Duplication
@@ -100,8 +99,8 @@ that pin different constraints for the same dependency.
 | `code-duplication` | `duplicate-code` | Yes |
 | Modes `strict`, `mild`, `weak`, `semantic` | One mode, equal to `semantic` (identifiers and literals normalised) | Partial |
 | `--min-tokens` (default 50) | `--min-block-size` (default 50) | Yes |
-| `--min-lines` (5), `--min-occurrences` (2) | None | No |
-| `--threshold <pct>` duplication-percentage gate | None | No |
+| `--min-lines` (5), `--min-occurrences` (2) | `--min-lines` (1), minimum of two copies | Partial |
+| `--threshold <pct>` duplication-percentage gate | [`--threshold <percent>`](../README.md#limit-duplication) | Yes |
 | `--near` near-miss clones | None | No |
 | `--skip-local` cross-directory only | None | No |
 | Imports ignored by default | Directives are skipped | Yes |
@@ -116,12 +115,13 @@ and Flutter projects with the default settings.
 | fallow | dallow | Status |
 | --- | --- | --- |
 | Cyclomatic complexity, `--max-cyclomatic` (default 20) | `--max-complexity` (default 10) | Yes |
-| Cognitive complexity, `--max-cognitive` | None | No |
+| Cognitive complexity, `--max-cognitive` | [`--max-cognitive`](../README.md#complexity) (default 15) | Yes |
 | CRAP score, coverage input (`--coverage`) | None | No |
 | `long-file`, unit-size limit | None | No |
 | Health score 0–100 with letter grade | [Score and grade](../README.md#health-score) based on complexity and finding density | Partial |
 | Maintainability index, per-file scores | None | No |
-| Hotspots from git churn, change coupling | None | No |
+| Hotspots from Git churn | [`complexity --hotspots`](../README.md#hotspots) with `--since`, `--min-commits` and `--top` | Yes |
+| Change coupling | None | No |
 | Refactoring targets | None | No |
 | Ownership and bus factor | None | No |
 | Snapshots and trend (`--save-snapshot`, `--trend`) | None | No |
@@ -143,7 +143,7 @@ and Flutter projects with the default settings.
 | `--fail-on-regression`, `--tolerance`, regression baselines | None | No |
 | `--baseline-mode count`, stale-baseline and growth gates, `baselines prune` | Identity matching only | Partial |
 | Rule severities in config (`error`, `warn`, `off`) | `rules:` in `dallow.yaml` (`error`, `warning`, `info`, `off`) | Yes |
-| Exit codes `0`, `1`, `2` | `0`, `1`, `64`, `69`, `78` | Different by design |
+| Exit codes `0`, `1`, `2` | `0`, `1`, `64`, `69`, `70`, `78` | Different by design |
 
 ### Suppression
 
@@ -163,8 +163,9 @@ and Flutter projects with the default settings.
 | --- | --- | --- |
 | `human`, `json`, `markdown`, `sarif` | `console`, `json`, `markdown`, `sarif` | Yes |
 | `compact` | None | No |
-| `codeclimate` for GitLab Code Quality | None | No |
-| `github-annotations`, `github-summary`, PR and MR comment formats | None | No |
+| `codeclimate` for GitLab Code Quality | `--format codeclimate` | Yes |
+| `github-annotations` | `--format github-annotations` | Yes |
+| `github-summary`, PR and MR comment formats | None | No |
 | `badge` | `analyze --badge <file.svg>` writes the badge alongside the normal report | Yes |
 | `--output-file`, `--quiet`, `--summary`, `--group-by` | Redirect stdout to save the report | No |
 | Stable `finding_id`, `actions[]` and `next_steps` in JSON | Stable kind IDs, severity, message and optional location fields. Health findings include `score` and `grade` | Partial |
@@ -175,9 +176,9 @@ and Flutter projects with the default settings.
 | fallow | dallow | Status |
 | --- | --- | --- |
 | Workspace discovery (npm, pnpm, Yarn, Bun, Deno) | melos, pub workspaces, nested pubspecs via `-r` | Yes |
-| One module graph across all packages | One graph per package | Partial |
-| `--workspace <name or glob>` | None | No |
-| `--changed-workspaces <ref>` | None | No |
+| One module graph across all packages | Per-package graphs share resolved references for dead-code checks | Partial |
+| `--workspace <name or glob>` | `--workspace` with repeatable include and exclude patterns | Yes |
+| `--changed-workspaces <ref>` | `--changed-workspaces <ref>` | Yes |
 | `--group-by package` | Findings carry a `package` field | Yes |
 | Per-package config and baselines | Per-package `dallow.yaml` with a workspace-root fallback and one shared baseline per run | Partial |
 | `fallow workspaces` diagnostics | The strategy and package count go to stderr | Partial |
@@ -191,7 +192,8 @@ sections for duplication, health and boundaries. `fallow init` writes a
 starter file and `fallow config` prints the resolved result.
 
 dallow reads a `dallow.yaml` at the package root (or the file named by
-`--config`), falling back to the workspace root in a recursive run.
+`--config`), falling back to the workspace root in a recursive run or
+when checking a declared pub or melos member directly.
 
 | fallow | dallow | Status |
 | --- | --- | --- |
@@ -201,24 +203,25 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 | `duplicates.minTokens`, `duplicates.ignore`, `duplicates.ignoreDefaults` | `duplication.min-block-size`, `duplication.exclude`, `duplication.include-tests` | Yes |
 | `health.maxCyclomatic` | `complexity.max-complexity` | Yes |
 | Unknown keys are a hard error | Unknown keys exit `64` | Yes |
-| `entry`, `dynamicallyLoaded` | Inferred entrypoints and `vm:entry-point` only | No |
-| `overrides[] {files, rules}` | None | No |
+| `entry`, `dynamicallyLoaded` | `entry` globs alongside inferred entrypoints | Yes |
+| `overrides[] {files, rules}` | `overrides` with ordered per-file rules | Yes |
 | `extends` | None | No |
 | `ignoreExports`, `ignoreFindings` | `dallow-ignore` comments and baselines only | No |
 | `FALLOW_*` environment variables | None | No |
-| `fallow init`, `fallow config`, published JSON schema | None | No |
+| `fallow init`, `fallow config` | [`dallow init` and `dallow config`](../README.md#configuration) | Yes |
+| Published JSON schema | None | No |
 
 ### Commands
 
 | fallow | dallow | Status |
 | --- | --- | --- |
 | bare `fallow` runs everything | `dallow analyze` | Yes |
-| `dead-code`, `dupes`, `health` | `dead-code`, `deps`, `circular`, `duplication`, `complexity` | Yes |
+| `dead-code`, `dupes`, `health` | `dead-code`, `deps`, `circular`, `boundaries`, `duplication`, `complexity` | Yes |
 | `--only`, `--skip` | One subcommand per check | Partial |
 | `audit`, `review` | `analyze --changed-since` | Partial |
-| `fix` with `--dry-run` | None | No |
+| `fix` with `--dry-run` | [`dallow fix --dry-run`](../README.md#preview-and-apply-fixes) | Partial |
 | `watch` | None | No |
-| `init`, `config`, `doctor` | None | No |
+| `init`, `config`, `doctor` | `init` and `config` | Partial |
 | `list` (entry points, files, workspaces) | None | No |
 | `explain <issue-type>` | None | No |
 | `trace`, `inspect`, `impact` | None | No |
@@ -230,8 +233,8 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 
 | fallow | dallow | Status |
 | --- | --- | --- |
-| GitHub Action (`fallow-rs/fallow@v3`) | SARIF upload documented in the README | Partial |
-| GitLab CI template | None | No |
+| GitHub Action (`fallow-rs/fallow@v3`) | `LeeMatthewHiggins/dallow@main` with optional SARIF upload | Yes |
+| GitLab CI template | [Example GitLab job](../README.md#gitlab-code-quality) | Partial |
 | LSP server and VS Code extension | None | No |
 | MCP server (`fallow-mcp`) | None | No |
 | Git and agent hooks (`fallow hooks install`) | [Coding agent skill](../skills/dallow/SKILL.md) available without hooks | No |
@@ -244,26 +247,13 @@ dallow reads a `dallow.yaml` at the package root (or the file named by
 
 Ordered by how much each closes the gap for a typical Dart or Flutter team.
 
-1. **Configuration depth.** Per-path `overrides`, declared `entry` points,
-   and an `init` command that writes a starter `dallow.yaml`.
-2. **Annotation-driven entrypoints.** Generated code and
-   `@pragma('vm:entry-point')` are handled. A configurable list of
-   annotations that mark a symbol as used would cover the remaining
-   false positives in Flutter apps.
-3. **Duplication gates.** `--min-lines` and a `--threshold` percentage gate.
-4. **An `unused-file` kind** so a dead
-   file is one finding instead of many.
-5. **Auto-fix.** Support removing unused dependencies from `pubspec.yaml` and
-   unused private top-level symbols, with `--dry-run` for review.
-6. **Architecture boundaries** with layered and feature-first presets.
-7. **Cognitive complexity and hotspots.** Churn multiplied by complexity is
-   fallow's most actionable health output.
-8. **CI formats.** Add `github-annotations` and `codeclimate`, plus a published
-   GitHub Action wrapping the SARIF flow.
-9. **Workspace filters** (`--workspace`, `--changed-workspaces`) and a
-   cross-package graph, so a symbol used only by a sibling package's tests is
-   handled correctly.
-10. **Editor and agent integrations.** An `analysis_server_plugin` would
+1. **Configuration depth.** Inherit settings from a shared base file.
+2. **Framework support.** Presets for common routing and injection annotations.
+3. **Duplication settings.** A configurable minimum number of occurrences.
+4. **Auto-fix.** Extend coverage to more declaration and dependency forms.
+5. **Additional architecture presets** for other directory layouts.
+6. **Minimum score gate.** Allow projects to set a target score.
+7. **Editor and agent integrations.** An `analysis_server_plugin` would
     surface findings in Dart IDEs. An MCP server could complement the
     existing coding agent skill.
 
