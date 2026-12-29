@@ -68,4 +68,4 @@ runs:
       uses: github/codeql-action/upload-sarif@v4
       with:
         sarif_file: ${{ steps.scan.outputs.sarif }}
-        checkout_path: ${{ github.workspace }}/${{ inputs.path }}
+        checkout_path: ${{ github.workspace }}

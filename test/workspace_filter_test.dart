@@ -25,14 +25,25 @@ void main() {
     expect(select([], {'app/README.md', 'root.txt'}), ['.', 'app']);
   });
 
-  test('invalid or empty selections fail explicitly', () {
+  test('root configuration changes affect all selected members', () {
+    for (final file in [
+      'dallow.yaml',
+      'analysis_options.yaml',
+      'pubspec.yaml',
+    ]) {
+      expect(select([], {file}), ['.', 'app', 'tools/gen']);
+      expect(select(['app'], {file}), ['app']);
+    }
+    expect(select([], {'app/dallow.yaml'}), ['app']);
+  });
+
+  test('only invalid or unmatched patterns fail selection', () {
     for (final pattern in ['[', '!', 'unknown']) {
       expect(() => select([pattern]), throwsA(isA<GateException>()));
     }
-    expect(
-      () => select(['app'], {'tools/gen/a.dart'}),
-      throwsA(isA<GateException>()),
-    );
+    expect(() => select(['unknown'], {}), throwsA(isA<GateException>()));
+    expect(select(['app'], {'tools/gen/a.dart'}), isEmpty);
+    expect(select([], {}), isEmpty);
   });
 
   test(

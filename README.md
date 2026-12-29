@@ -211,7 +211,8 @@ jobs:
 
 Pin the action to a reviewed commit for reproducible builds. It checks out
 the full history, sets up stable Dart, resolves dependencies and runs
-`analyze . --fail-on warning`. On pull requests it compares with the base
+`analyze . --fail-on warning`. The action’s `fail-on` input overrides
+the package setting. On pull requests it compares with the base
 commit. Other events check the full package.
 
 Use `with:` to set `command`, `path`, `format`, `fail-on`, `changed-since` or
@@ -255,6 +256,8 @@ Regenerate them with `-r` to distinguish identical findings in siblings.
 Moving a declaration a few lines won't make the finding new. Refresh the
 baseline as you fix issues. Writing a baseline records findings before
 inline suppressions and ignores `--changed-since` and `--baseline`.
+The saved health score honours suppressions so an unchanged project
+matches its baseline on the next run.
 
 ### Inline suppression (`dallow-ignore`)
 
@@ -272,7 +275,7 @@ for a finding without a line. To cover a block, put
 `// dallow-ignore-start: duplicate-code` above it and `// dallow-ignore-end`
 below it. Only findings that start in the range match. Both forms accept
 comma-separated kinds. Omit the colon and list to suppress all kinds.
-An unmatched start suppresses nothing. Pass
+An unmatched start or end suppresses nothing. Pass
 `--report-unused-ignores` to find redundant comments.
 
 ## Configuration
@@ -310,6 +313,8 @@ complexity:
   max-complexity: 15
 ```
 
+- A blank `exclude`, `generated.patterns`, `dependencies.ignore` or
+  `duplication.exclude` is an empty list. Use `[]` for an empty `entry` list.
 - `exclude` hides findings in matching Dart files. References and imports
   in those files still count. Use `duplication.exclude` to skip only the
   duplication check.
@@ -325,7 +330,8 @@ complexity:
   generator or reflection. List names without `@` or import prefixes.
   For example, `RoutePage` matches `@RoutePage()` and `injectable` matches
   `@di.injectable`. An annotated type keeps all its members. Annotating
-  one member keeps that member and its type.
+  one member keeps that member and its type. A constructor or enum
+  constant can also carry the annotation.
 - Each `overrides` item needs `files` globs and a `rules` map. For each
   kind, the last matching rule wins over the package setting. The example
   above lowers dead-code errors to warnings in the experimental directory.
@@ -374,13 +380,21 @@ dallow analyze . --workspace core --workspace 'apps/*' --workspace '!apps/demo'
 dallow analyze . --changed-workspaces origin/main --fail-on warning
 ```
 
-Both options imply `--recursive` and work together. If no package matches,
-dallow lists the available names and paths and exits `64`.
+Both options imply `--recursive` and work together. If the `--workspace`
+patterns match no packages, dallow lists the available names and paths
+and exits `64`.
 
 `--changed-workspaces` selects whole packages before analysis using
 `<ref>...HEAD`. A changed or deleted file counts for the closest enclosing
-member. Add `--changed-since <ref>` to filter the findings inside those
-packages or `--baseline <file>` to hide existing findings.
+member. A change to `dallow.yaml`, `analysis_options.yaml` or `pubspec.yaml`
+at the root counts for every selected member. If no selected member
+changed, dallow reports that on stderr and exits `0`.
+
+Add `--changed-since <ref>` to filter findings inside the selected packages
+or `--baseline <file>` to hide existing findings. `--write-baseline` replaces
+the file with results from the selected packages only. If
+`--changed-workspaces` finds no changed members, dallow leaves the file
+untouched.
 
 ## What it checks
 
@@ -415,8 +429,9 @@ members and fields of FFI `Struct` and `Union` types.
   or exports. Check barrel files when a group is large.
 - **Duplication** compares token sequences, ignoring directives and
   normalising identifiers and literals. Renaming variables still produces
-  a match. Use `--include-tests` to scan `test/`, `integration_test/` and
-  `test_driver/` for repeated blocks.
+  a match. Each finding lists every copy in file and line order, including
+  copies in other files. Use `--include-tests` to scan `test/`,
+  `integration_test/` and `test_driver/` for repeated blocks.
 
 ### Finding kinds
 
@@ -429,7 +444,7 @@ Use these IDs in `rules`, inline comments and scripts.
 | `unused-file` | Warning | No declaration in the file is reachable |
 | `unused-dependency` | Warning | A regular dependency with no detected use |
 | `unused-dev-dependency` | Warning | A dev dependency with no detected use |
-| `test-only-dependency` | Warning | A regular dependency used only outside `lib/` and `bin/` |
+| `test-only-dependency` | Warning | A regular dependency used only outside `lib/`, `bin/`, `hook/` and `web/` |
 | `missing-dependency` | Error | An imported package absent from the manifest |
 | `misplaced-dependency` | Warning | A dev dependency used under `lib/` |
 | `circular-import` | Warning | A group of files that import or export one another |

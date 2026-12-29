@@ -200,6 +200,16 @@ class DeadCodeCheck {
   Iterable<CodeNode> _annotationRoots(CodeGraph graph) sync* {
     final annotated = graph.nodes.where((n) => _isAnnotated(n.element)).toSet();
     yield* annotated;
+    // Constructors and enum constants are represented by their enclosing
+    // type in the graph. Keep that type without exposing unrelated members.
+    for (final node in graph.nodes) {
+      final type = node.element;
+      if (type is! InterfaceElement) continue;
+      if (type.constructors.any(_isAnnotated) ||
+          (type is EnumElement && type.constants.any(_isAnnotated))) {
+        yield node;
+      }
+    }
     for (final member in graph.memberNodes) {
       final owner = member.owner;
       if (annotated.contains(owner)) {

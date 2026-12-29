@@ -59,7 +59,9 @@ dallow and analyzer versions in the binary.
 | `--report-unused-ignores` | Report `dallow-ignore` comments that suppressed nothing | off |
 
 Both workspace selectors imply `--recursive` and compose with `--changed-since`
-and `--baseline`. No matches means exit `64` with the available packages.
+and `--baseline`. Unmatched `--workspace` patterns exit `64` and list
+available packages. If no selected member changed, `--changed-workspaces`
+exits `0`. A baseline written after a scan covers only the selected members.
 
 A package's `dallow.yaml` can set `exclude` globs, `fail-on`, per-kind
 `rules`, ignored dependencies and thresholds. Use `entry` globs for files
@@ -99,7 +101,7 @@ with the remaining packages.
 
 The dependency check warns about unused dev dependencies
 (`unused-dev-dependency`) and regular dependencies used only outside
-`lib/` and `bin/` (`test-only-dependency`). Set their severity under
+`lib/`, `bin/`, `hook/` and `web/` (`test-only-dependency`). Set their severity under
 `rules`. Use `dependencies.ignore` for extra tools used without imports.
 
 ### Score badge
