@@ -133,7 +133,8 @@ Future<List<Finding>> analyze(
     allowUnresolved: allowUnresolved,
   );
 
-  return await run.execute(ignores, duplicationStats);
+  final findings = await run.execute(ignores, duplicationStats);
+  return findings;
 }
 
 /// One package's analysis: the requested checks, run under resolved settings.

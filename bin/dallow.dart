@@ -951,13 +951,14 @@ class _ComplexityCommand extends _CheckCommand {
         '--write-baseline.',
       );
     }
-    return await Hotspots.fromGit(
+    final hotspots = await Hotspots.fromGit(
       root,
       since: argResults!['since'] as String,
       minCommits:
           _threshold('min-commits', minimum: 1) ?? Hotspots.defaultMinCommits,
       limit: _threshold('top', minimum: 1) ?? Hotspots.defaultLimit,
     );
+    return hotspots;
   }
 
   @override
