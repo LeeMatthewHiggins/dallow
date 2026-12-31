@@ -130,6 +130,20 @@ void main() {
     }
   });
 
+  test('an invalid baseline field is a usage error', () async {
+    file('pubspec.yaml').writeAsStringSync('name: app');
+    final baseline = file('baseline.json')
+      ..writeAsStringSync(
+        '{"version":1,"findings":[{"fingerprint":"abc","kind":7}]}',
+      );
+
+    final result = await run('deps', ['--baseline', baseline.path]);
+
+    expect(result.exitCode, 64, reason: '${result.stderr}');
+    expect(result.stderr, contains('findings[0].kind'));
+    expect(result.stdout, isEmpty);
+  });
+
   test('an empty workspace filter lists available packages', () async {
     file('one/pubspec.yaml').writeAsStringSync('name: first');
     file('two/pubspec.yaml').writeAsStringSync('name: second');

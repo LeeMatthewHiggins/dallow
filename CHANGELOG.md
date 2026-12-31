@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Invalid baseline context fields now report the offending field and exit
+  with code `64`. Missing and null context fields remain valid.
 - Inline `dallow-ignore` comments remove matching findings and complexity
   penalties from the health score and badge. Baselines and changed-file
   filters still leave the score intact.

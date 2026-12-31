@@ -65,6 +65,56 @@ void main() {
   });
 
   group('baseline', () {
+    const contextFields = ['kind', 'package', 'file', 'symbol', 'message'];
+
+    for (final field in contextFields) {
+      test('rejects invalid baseline values for $field', () {
+        for (final value in const [
+          7,
+          2.4,
+          true,
+          <Object?>[],
+          <String, Object?>{},
+        ]) {
+          final source = jsonEncode({
+            'version': Baseline.currentVersion,
+            'findings': [
+              {'fingerprint': 'first'},
+              {'fingerprint': 'second', field: value},
+            ],
+          });
+          expect(
+            () => Baseline.parse(source),
+            throwsA(
+              isA<GateException>().having(
+                (e) => e.message,
+                'message',
+                contains('findings[1].$field'),
+              ),
+            ),
+            reason: 'Rejected value should identify its field ($value)',
+          );
+        }
+      });
+    }
+
+    test('missing or null context does not affect suppression', () {
+      final finding = _dead();
+      for (final includeNulls in [false, true]) {
+        final source = jsonEncode({
+          'version': Baseline.currentVersion,
+          'findings': [
+            {
+              'fingerprint': fingerprintOf(finding),
+              if (includeNulls)
+                for (final field in contextFields) field: null,
+            },
+          ],
+        });
+        expect(Baseline.parse(source).suppresses(finding), isTrue);
+      }
+    });
+
     test('round-trips through JSON and suppresses every baselined finding', () {
       final findings = [
         _dead(),

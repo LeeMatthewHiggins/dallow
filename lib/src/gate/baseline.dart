@@ -64,8 +64,8 @@ class Baseline {
 
   /// Parses a baseline document produced by [encode].
   ///
-  /// Throws [GateException] if the JSON is malformed or its `version` is not
-  /// understood by this build.
+  /// Throws [GateException] for malformed JSON, unsupported versions or
+  /// invalid entries. Optional context fields may be absent or null.
   factory Baseline.parse(String source) {
     final Object? decoded;
     try {
@@ -90,7 +90,7 @@ class Baseline {
       );
     }
     final entries = <BaselineEntry>[];
-    for (final entry in rawFindings) {
+    for (final (index, entry) in rawFindings.indexed) {
       if (entry is! Map<String, Object?>) {
         throw const GateException(
           'Each baseline entry must be a JSON object.',
@@ -102,14 +102,22 @@ class Baseline {
           'Each baseline entry must carry a string "fingerprint".',
         );
       }
+      String? context(String key) {
+        final value = entry[key];
+        if (value is String?) return value;
+        throw GateException(
+          'Baseline findings[$index].$key must be a string or null.',
+        );
+      }
+
       entries.add(
         BaselineEntry(
           fingerprint: fingerprint,
-          kind: entry['kind'] as String?,
-          package: entry['package'] as String?,
-          file: entry['file'] as String?,
-          symbol: entry['symbol'] as String?,
-          message: entry['message'] as String?,
+          kind: context('kind'),
+          package: context('package'),
+          file: context('file'),
+          symbol: context('symbol'),
+          message: context('message'),
         ),
       );
     }
